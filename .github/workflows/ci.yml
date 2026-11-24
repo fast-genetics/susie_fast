@@ -1,0 +1,14 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build
+        run: cargo build --release
+      - name: Self-test
+        run: target/release/susie_fast selftest
+      - name: Golden tests against stock susieR and plink2
+        run: cargo test --release -- --nocapture

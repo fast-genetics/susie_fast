@@ -1,0 +1,7 @@
+libm exp: 1e558b5f77afa9cc
+libm exp_small: 4e068447d73422a3
+libm log: 77fcdb8dd696ea65
+libm log_near_1: 4c6e64115ddd4976
+libm pow_minus_1: e42c00ad4a25a00f
+libm fma: 5f748f946b07f2bd
+libm sqrt: b4937d7e0b56e737

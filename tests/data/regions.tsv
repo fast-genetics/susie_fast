@@ -1,0 +1,6 @@
+region_id	chr	start	end	phenotype
+A	1	0	200	geneA
+B	1	0	200	geneB
+A_part	1	30	130	geneA
+empty	1	1000	2000	geneA
+chrX	X	1	100	geneA

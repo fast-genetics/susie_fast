@@ -1,0 +1,212 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Part of susie_fast (https://github.com/fast-genetics/susie_fast). See LICENSE and THIRD_PARTY.md.
+//! The parts around the SuSiE fit, on a small synthetic panel (tests/data, made by plink2 --dummy
+//! with missing calls and non-founders):
+//!   * the LD matrix must equal, byte for byte, the one plink2 wrote for the same panel;
+//!   * the built-in reader of tabix-indexed tables must return the lines of a window;
+//!   * the batch command must reproduce its recorded output.
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn data() -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data") }
+fn tmp(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("susie_fast_{name}_{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+fn bin() -> Command { Command::new(env!("CARGO_BIN_EXE_susie_fast")) }
+
+#[test]
+fn ld_equals_plink2() {
+    let out = tmp("ld");
+    for simd in ["1", "2", "3"] {
+        let st = bin().env("SUSIE_FAST_SIMD", simd).args(["ld", "--bfile"]).arg(data().join("dummy"))
+            .args(["--region", "1:0-100000000", "--maf", "0.01", "--threads", "2", "--out"]).arg(out.join("d")).output().unwrap();
+        assert!(st.status.success(), "{}", String::from_utf8_lossy(&st.stderr));
+        assert_eq!(std::fs::read(out.join("d.ld.f32")).unwrap(), std::fs::read(data().join("dummy.plink2_ld.f32")).unwrap(), "LD matrix differs from plink2 (code path {simd})");
+        assert_eq!(std::fs::read(out.join("d.ld.vars")).unwrap(), std::fs::read(data().join("dummy.plink2_ld.vars")).unwrap(), "variant list differs from plink2");
+    }
+    let _ = std::fs::remove_dir_all(out);
+}
+
+#[test]
+fn window_reader_returns_the_window() {
+    let table = data().join("sumstats.tsv.gz");
+    let mut text = String::new();
+    flate2::read::MultiGzDecoder::new(std::fs::File::open(&table).unwrap()).read_to_string(&mut text).unwrap();
+    for (chr, lo, hi) in [("1", 30u64, 40u64), ("chr1", 0, 5), ("1", 150, 100000), ("1", 77, 77), ("1", 600, 700), ("2", 1, 100)] {
+        let want: Vec<&str> = text.lines().skip(1).filter(|l| {
+            let f: Vec<&str> = l.split('\t').collect();
+            let pos: u64 = f[1].parse().unwrap();
+            f[0] == chr.trim_start_matches("chr") && pos >= lo && pos <= hi
+        }).collect();
+        let got = bin().arg("window").arg(&table).arg(format!("{chr}:{lo}-{hi}")).output().unwrap();
+        let got = String::from_utf8(got.stdout).unwrap();
+        assert_eq!(got.lines().collect::<Vec<_>>(), want, "window {chr}:{lo}-{hi}");
+    }
+}
+
+fn table(path: &Path) -> Vec<Vec<String>> {
+    let raw = std::fs::read(path).unwrap();
+    let mut text = String::new();
+    if path.extension().map(|e| e == "gz").unwrap_or(false) { flate2::read::MultiGzDecoder::new(&raw[..]).read_to_string(&mut text).unwrap(); }
+    else { text = String::from_utf8(raw).unwrap(); }
+    text.lines().map(|l| l.split('\t').map(|s| s.to_string()).collect()).collect()
+}
+
+#[test]
+fn finemap_reproduces_recorded_output() {
+    let out = tmp("finemap");
+    for sharing in [&[][..], &["--no-ld-sharing"][..]] {
+        let st = bin().current_dir(data()).args(["finemap", "--regions", "regions.tsv", "--sumstats", "sumstats.tsv.gz", "--bfile", "dummy",
+            "--all-variants", "--threads", "2", "--out"]).arg(out.join("f")).args(sharing).output().unwrap();
+        assert!(st.status.success(), "{}", String::from_utf8_lossy(&st.stderr));
+        // which regions were fitted and on which variants: exact (columns up to n_cs, minus timings)
+        let (got, want) = (table(&out.join("f.regions.tsv")), table(&data().join("expected/finemap.regions.tsv")));
+        assert_eq!(got.len(), want.len());
+        for (g, w) in got.iter().zip(&want) {
+            let key = |r: &Vec<String>| [&r[0..9], &r[11..12]].concat(); // through n_flipped, n and status; max_abs_z and the fit follow
+            assert_eq!(key(g), key(w));
+        }
+        // the PIP of every variant: the recorded values were made on one machine; another maths
+        // library moves the last digits (see tests/golden.rs), hence the tolerance
+        let (got, want) = (table(&out.join("f.variants.tsv.gz")), table(&data().join("expected/finemap.variants.tsv.gz")));
+        assert_eq!(got.len(), want.len());
+        for (g, w) in got.iter().zip(&want).skip(1) {
+            assert_eq!(g[..8], w[..8], "variant rows differ");
+            assert_eq!(g[11], w[11], "allele flip differs");
+            let (a, b): (f64, f64) = (g[12].parse().unwrap(), w[12].parse().unwrap());
+            assert!((a - b).abs() <= 1e-6, "PIP {a} vs {b} for {} in {}", g[2], g[0]);
+        }
+    }
+    let _ = std::fs::remove_dir_all(out);
+}
+
+/// The worked example of examples/README.md (public data: 1000 Genomes, GTEx, an LDL GWAS).
+#[test]
+fn example_gives_the_expected_tables() {
+    let ex = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples");
+    let out = tmp("example");
+    let st = bin().current_dir(&ex).args(["finemap", "--regions", "data/regions_gtex.tsv", "--sumstats", "data/gtex_liver_sort1.tsv.gz",
+        "--bfile", "data/kg38_eur_sort1", "--chr-col", "chromosome", "--pos-col", "position", "--ref-col", "ref", "--alt-col", "alt",
+        "--n-col", "an", "--n-scale", "0.5", "--phenotype-col", "molecular_trait_id", "--id-col", "rsid", "--threads", "2", "--out"])
+        .arg(out.join("gtex_liver")).output().unwrap();
+    assert!(st.status.success(), "{}", String::from_utf8_lossy(&st.stderr));
+    let (got, want) = (table(&out.join("gtex_liver.cs.tsv")), table(&ex.join("expected/gtex_liver.cs.tsv")));
+    assert_eq!(got.len(), want.len(), "number of credible sets");
+    for (g, w) in got.iter().zip(&want).skip(1) {
+        assert_eq!((&g[0], &g[1], &g[2], &g[7]), (&w[0], &w[1], &w[2], &w[7]), "credible set, its size or its top variant");
+        for k in [3, 10] { // coverage and the top PIP; the tolerance is for other maths libraries
+            let (a, b): (f64, f64) = (g[k].parse().unwrap(), w[k].parse().unwrap());
+            assert!((a - b).abs() <= 1e-6, "{} of {} {}: {a} vs {b}", want[0][k], g[0], g[1]);
+        }
+    }
+    // the memory budget decides how many regions run at once, never the numbers: with a budget
+    // far below one region's matrix the three regions run one after the other and give the same files
+    let st = bin().current_dir(&ex).args(["finemap", "--regions", "data/regions_gtex.tsv", "--sumstats", "data/gtex_liver_sort1.tsv.gz",
+        "--bfile", "data/kg38_eur_sort1", "--chr-col", "chromosome", "--pos-col", "position", "--ref-col", "ref", "--alt-col", "alt",
+        "--n-col", "an", "--n-scale", "0.5", "--phenotype-col", "molecular_trait_id", "--id-col", "rsid", "--threads", "2", "--max-memory", "0.0001", "--out"])
+        .arg(out.join("gtex_liver_small")).output().unwrap();
+    assert!(st.status.success(), "{}", String::from_utf8_lossy(&st.stderr));
+    assert!(String::from_utf8_lossy(&st.stderr).contains("memory budget 0.0 GB"));
+    assert_eq!(std::fs::read(out.join("gtex_liver_small.cs.tsv")).unwrap(), std::fs::read(out.join("gtex_liver.cs.tsv")).unwrap(), "credible sets under a tiny memory budget");
+    // one fileset per chromosome ("{chr}" in the prefix) gives the same files as the single fileset
+    for e in ["bed", "bim", "fam"] { std::os::unix::fs::symlink(ex.join(format!("data/kg38_eur_sort1.{e}")), out.join(format!("panel_chr1.{e}"))).unwrap(); }
+    let st = bin().current_dir(&ex).args(["finemap", "--regions", "data/regions_gtex.tsv", "--sumstats", "data/gtex_liver_sort1.tsv.gz", "--bfile"])
+        .arg(out.join("panel_chr{chr}")).args(["--chr-col", "chromosome", "--pos-col", "position", "--ref-col", "ref", "--alt-col", "alt",
+        "--n-col", "an", "--n-scale", "0.5", "--phenotype-col", "molecular_trait_id", "--id-col", "rsid", "--threads", "2", "--out"])
+        .arg(out.join("gtex_liver_bychr")).output().unwrap();
+    assert!(st.status.success(), "{}", String::from_utf8_lossy(&st.stderr));
+    assert_eq!(std::fs::read(out.join("gtex_liver_bychr.cs.tsv")).unwrap(), std::fs::read(out.join("gtex_liver.cs.tsv")).unwrap(), "credible sets with a per-chromosome panel");
+    let st = bin().args(["ld", "--bfile"]).arg(out.join("panel_chr{chr}")).args(["--region", "1:109000000-110000000", "--threads", "2", "--out"]).arg(out.join("bychr")).output().unwrap();
+    assert!(st.status.success(), "{}", String::from_utf8_lossy(&st.stderr));
+    let st = bin().args(["ld", "--bfile"]).arg(ex.join("data/kg38_eur_sort1")).args(["--region", "1:109000000-110000000", "--threads", "2", "--out"]).arg(out.join("single")).output().unwrap();
+    assert!(st.status.success(), "{}", String::from_utf8_lossy(&st.stderr));
+    assert_eq!(std::fs::read(out.join("bychr.ld.f32")).unwrap(), std::fs::read(out.join("single.ld.f32")).unwrap(), "LD matrix with a per-chromosome panel");
+    let st = bin().current_dir(&ex).args(["finemap", "--regions", "data/regions_gwas.tsv", "--sumstats", "data/ldl_gwas_sort1.tsv.gz",
+        "--bfile", "data/kg38_eur_sort1", "--chr-col", "chromosome", "--pos-col", "base_pair_location", "--alt-col", "effect_allele",
+        "--ref-col", "other_allele", "--beta-col", "beta", "--se-col", "standard_error", "--n-col", "n", "--id-col", "rsid", "--threads", "2", "--out"])
+        .arg(out.join("ldl")).output().unwrap();
+    assert!(st.status.success(), "{}", String::from_utf8_lossy(&st.stderr));
+    let (got, want) = (table(&out.join("ldl.regions.tsv")), table(&ex.join("expected/ldl.regions.tsv")));
+    // variants read, matched, used and flipped, the sample size and the status (the fit itself does not converge)
+    assert_eq!(got[1][..9], want[1][..9]);
+    assert_eq!(got[1][10], want[1][10]);
+    let _ = std::fs::remove_dir_all(out);
+}
+
+/// Which panel variant a row of the table is matched to when several lie at its position with
+/// its two alleles (tests/data/make_allele_match.py describes the panel and the table).
+#[test]
+fn rows_are_matched_to_the_panel_variant_with_their_alleles() {
+    let out = tmp("alleles");
+    let run = |mode: &str| {
+        let st = bin().current_dir(data()).args(["finemap", "--regions", "am_regions.tsv", "--sumstats", "am.tsv.gz", "--bfile", "am",
+            "--all-variants", "--threads", "1", "--allele-match", mode, "--out"]).arg(out.join(mode)).output().unwrap();
+        assert!(st.status.success(), "{}", String::from_utf8_lossy(&st.stderr));
+        table(&out.join(format!("{mode}.regions.tsv")))[1].clone()
+    };
+    // exact: 60 panel variants at 59 keys; the one listed twice with different values is left out
+    let r = run("exact");
+    assert_eq!((r[5].as_str(), r[6].as_str(), r[7].as_str(), r[10].as_str()), ("59", "59", "0", "ok"), "{r:?}");
+    assert!(r[18].starts_with("1 panel variants left out"), "{r:?}");
+    let vars = table(&out.join("exact.variants.tsv.gz"));
+    let matched = |id: &str| vars.iter().find(|v| v[2] == id).map(|v| (v[3].clone(), v[11].clone()));
+    for id in ["ins", "del", "one_way"] { assert_eq!(matched(id), Some((id.to_string(), "FALSE".to_string())), "row {id}"); }
+    for id in ["other_way", "twice", "twice_again"] { assert_eq!(matched(id), None, "row {id} must not be used"); }
+    // first: the insertion and the deletion both go to the first of the two, and the region is not fitted
+    let r = run("first");
+    assert_eq!(r[10], "duplicate_variant", "{r:?}");
+    let _ = std::fs::remove_dir_all(out);
+}
+
+/// Inputs that must be refused with a message, not half-read or silently reinterpreted.
+#[test]
+fn bad_inputs_are_refused() {
+    let out = tmp("refuse");
+    let err = |args: &[&str]| -> (i32, String) {
+        let st = bin().current_dir(data()).args(args).arg("--out").arg(out.join("x")).output().unwrap();
+        (st.status.code().unwrap(), String::from_utf8_lossy(&st.stderr).to_string())
+    };
+    let base = ["finemap", "--sumstats", "sumstats.tsv.gz", "--bfile", "dummy", "--threads", "1"];
+    let with = |extra: &[&str]| -> Vec<String> { base.iter().chain(extra).map(|s| s.to_string()).collect() };
+    let call = |extra: &[&str]| { let v = with(extra); err(&v.iter().map(|s| s.as_str()).collect::<Vec<_>>()) };
+    // a table cut off in the middle: the window that runs into the cut is an error, not a short region
+    let cut = out.join("cut.tsv.gz");
+    let whole = std::fs::read(data().join("sumstats.tsv.gz")).unwrap();
+    std::fs::write(&cut, &whole[..whole.len() / 2]).unwrap();
+    std::fs::copy(data().join("sumstats.tsv.gz.tbi"), out.join("cut.tsv.gz.tbi")).unwrap();
+    let st = bin().arg("window").arg(&cut).arg("1:0-100000").output().unwrap();
+    assert_eq!(st.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&st.stderr).contains("truncated"), "{}", String::from_utf8_lossy(&st.stderr));
+    // regions that name a phenotype, a table without the column to select it by
+    let (code, msg) = call(&["--regions", "regions.tsv", "--phenotype-col", "no_such_column"]);
+    assert!(code != 0 && msg.contains("no_such_column"), "{code} {msg}");
+    // region lists
+    for (name, text, want) in [("twice", "region_id\tchr\tstart\tend\nr\t1\t0\t200\nr\t1\t10\t300\n", "more than once"),
+                               ("reversed", "region_id\tchr\tstart\tend\nr\t1\t200\t100\n", "larger than end")] {
+        let path = out.join(format!("{name}.tsv"));
+        std::fs::write(&path, text).unwrap();
+        let (code, msg) = call(&["--regions", path.to_str().unwrap()]);
+        assert_eq!(code, 2, "{name}");
+        assert!(msg.contains(want), "{name}: {msg}");
+    }
+    // options
+    for (extra, want) in [(&["--regions", "regions.tsv", "--threads", "2"][..], "given twice"), (&["--regions", "regions.tsv", "--n-purity", "1"][..], "--n-purity"),
+                          (&["--regions", "regions.tsv", "--allele-match", "best"][..], "--allele-match"), (&["--regions", "regions.tsv", "--seed", "4294967297"][..], "--seed")] {
+        let (code, msg) = call(extra);
+        assert_eq!(code, 2, "{extra:?}");
+        assert!(msg.contains(want), "{extra:?}: {msg}");
+    }
+    // a switch given as false is off
+    let files = |tag: &str, extra: &[&str]| {
+        let st = bin().current_dir(data()).args(["finemap", "--regions", "regions.tsv", "--sumstats", "sumstats.tsv.gz", "--bfile", "dummy", "--threads", "1"])
+            .args(extra).arg("--out").arg(out.join(tag)).output().unwrap();
+        assert!(st.status.success(), "{}", String::from_utf8_lossy(&st.stderr));
+        table(&out.join(format!("{tag}.variants.tsv.gz"))).len()
+    };
+    assert_eq!(files("off", &["--all-variants", "false"]), files("absent", &[]));
+    assert!(files("on", &["--all-variants"]) > files("absent2", &[]));
+    let _ = std::fs::remove_dir_all(out);
+}

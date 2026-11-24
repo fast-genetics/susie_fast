@@ -1,0 +1,32 @@
+# Apptainer / Singularity image of susie_fast with tabix, built from source.
+#   apptainer build susie_fast.sif container/susie_fast.def      (from the repository root)
+#   apptainer run susie_fast.sif finemap --help
+Bootstrap: docker
+From: rust:1-bookworm
+Stage: build
+
+%files
+    Cargo.toml /src/Cargo.toml
+    Cargo.lock /src/Cargo.lock
+    rust-toolchain.toml /src/rust-toolchain.toml
+    src /src/src
+
+%post
+    cd /src && cargo build --release --locked
+
+Bootstrap: docker
+From: debian:bookworm-slim
+Stage: final
+
+%files from build
+    /src/target/release/susie_fast /usr/local/bin/susie_fast
+
+%post
+    apt-get update && apt-get install -y --no-install-recommends tabix && apt-get clean
+
+%runscript
+    exec susie_fast "$@"
+
+%help
+    susie_fast: SuSiE fine-mapping from summary statistics, giving the numbers susieR gives.
+    Run with the sub-commands fit, ld or finemap; add --help for the options.

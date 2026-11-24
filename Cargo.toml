@@ -1,0 +1,23 @@
+[package]
+name = "susie_fast"
+version = "1.0.0"
+edition = "2021"
+description = "SuSiE fine-mapping from summary statistics, giving the numbers susieR gives, much faster"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/fast-genetics/susie_fast"
+rust-version = "1.89"
+
+[dependencies]
+rayon = "1"
+memchr = "2"
+flate2 = "1"
+
+[dev-dependencies]
+md-5 = "0.10"
+flate2 = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+debug = false

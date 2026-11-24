@@ -1,0 +1,5 @@
+target/
+/bin/
+*.o
+.Rhistory
+examples/out/
