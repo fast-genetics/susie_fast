@@ -156,7 +156,6 @@ release is reproduced.
 * **Results differ in the 8th digit from an R session.** R built against OpenBLAS or MKL gives
   slightly different last digits than R's own reference BLAS; susie_fast matches the reference
   BLAS exactly. See the README.
-
 * **Reproducing an existing R pipeline to the last bit.** Add `--allele-match first
   --number-parsing fread` to `finemap`: a pipeline that joins on the unordered pair of alleles
   takes the first panel variant, and `data.table::fread` does not always return the double
