@@ -61,7 +61,7 @@ per region, one per credible set and one per variant. A runnable example on publ
 | `susie_rss()` fits, 44 settings, susieR 0.12.35 and 0.14.2 | 1,878,306 fits in 39,768 regions | **0** |
 | LD matrices against `plink2 --r-unphased` | 39,768 regions | **0** |
 | `susie_fast finemap` against the same steps done in R, public data | 31,300 regions | **0** |
-| A real fine-mapping run (susieR 0.12.35 + plink2), end to end | 491,682 loci | **0** |
+| A private production run (susieR 0.12.35 + plink2), end to end | 491,682 loci | **0** |
 
 "Same" means bit-identical to R with its reference BLAS on the same machine. Details in
 [`docs/VALIDATION.md`](docs/VALIDATION.md).
@@ -90,7 +90,7 @@ reproduces the older release. Everything is in [AGENTS.md](AGENTS.md) and
 <details>
 <summary><b>How it was validated</b></summary>
 
-39,768 regions from GTEx v8 (49 tissues), four GWAS and a production run were fitted by stock
+39,768 regions from GTEx v8 (49 tissues), four GWAS and a private production run were fitted by stock
 susieR and by susie_fast under 44 settings and both susieR versions. All 1,878,306 fits were
 bit-identical (`alpha`, `mu`, `mu2`, `lbf`, ELBO, PIPs, credible sets), and every LD matrix
 was byte-identical to plink2's. "Identical" means identical to R with its reference BLAS on

@@ -13,7 +13,7 @@ All numbers come from the final binary (commit 4f2d8fc).
   LD matrix byte-identical to plink2's.
 * End to end: the batch command on 31,300 fitted public regions, both susieR versions: same
   variants, z, `n`, credible sets and iterations in every region, PIP difference 0.
-* Production run: 491,682 loci of a run made in August 2026 reproduced with 0 differences.
+* A private production run: 491,682 loci reproduced with 0 differences.
 * Another installation (Ubuntu 22.04, glibc 2.35): 10,530 of 10,530 fits bit-identical with
   R's reference BLAS. With OpenBLAS, susieR itself moves; see
   [What depends on the machine](#what-depends-on-the-machine).
@@ -95,7 +95,7 @@ All coordinates are GRCh38. Nothing was lifted over.
 | `gtex_all_ancestry_panel` | same | 1000 Genomes 30x, all ancestries (the 2,590 founders of the 3,202 samples), a panel that does not match the study | 2,009 windows | all 44 |
 | `gwas` | Four GWAS from the GWAS Catalog, harmonised files: coronary artery disease (Aragam 2022, GCST90132314), LDL, triglycerides and total cholesterol (Graham 2021, GCST90239658, GCST90239664, GCST90239676) | 1000 Genomes EUR | 800 windows around genome-wide significant loci, up to 3,000 variants | 40 (all but the four with `refine`) |
 | `gwas_refine` | same | same | 120 windows, up to 2,000 variants | the four with `refine = TRUE` |
-| `interval` | Regions of the production run this tool was written for: GTEx, MacroMap and HipSci macrophage eQTL, response eQTL and six GWAS | INTERVAL whole-genome sequences (11,863 samples, not public) | 12,000 loci drawn from that run, a quarter of them loci where susieR did not converge and a fifth loci with three or more credible sets | all 44 |
+| `interval` | Regions of a private production run: eQTL and GWAS loci | INTERVAL whole-genome sequences (11,863 samples, not public) | 12,000 loci drawn from that run, a quarter of them loci where susieR did not converge and a fifth loci with three or more credible sets | all 44 |
 
 The split of the GTEx list into `gtex` and `gtex_light`, the smaller configuration sets of the
 large regions and the separate `refine` set exist because stock susieR is the expensive part:
@@ -219,11 +219,11 @@ How often the default matching (`exact`) uses other variants than `first`
 The median is 2 variants per affected region. 31 GWAS regions that `first` cannot fit
 (`duplicate_variant`) are fitted by `exact`, which leaves out the panel variant two rows claim.
 
-### The production run
+### A private production run
 
-[`validation/07_compare_stage04.R`](../validation/07_compare_stage04.R) compares every locus of
-the August 2026 run (plink2 + susieR 0.12.35, INTERVAL panel, refit at `L = 1` when IBSS does
-not converge, purity from the LD matrix) with `susie_fast finemap --refit-L1-if-not-converged
+This run is not public and cannot be repeated from this repository; only its totals are
+reported. Every locus of the run (plink2 + susieR 0.12.35, INTERVAL panel, refit at `L = 1`
+when IBSS does not converge, purity from the LD matrix) was compared with `susie_fast finemap --refit-L1-if-not-converged
 --purity-from-ld --number-parsing fread --allele-match first --susier-version 0.12.35`. The
 stored results are text with 15 significant digits.
 
@@ -322,7 +322,7 @@ given the coverage of another set.
    `alpha`, which is the definition. They disagree.
 3. The development version of susieR (2.0.0 on GitHub) has the line
    `claimed_coverage <- claimed_coverage[is_pure]` before the ordering, which is the correction.
-4. In the production run this tool was written for (491,682 loci, 436,696 credible sets),
+4. In a private production run (491,682 loci, 436,696 credible sets),
    5,985 sets (1.4 %) carry a coverage that is not their own. This is the number of sets whose
    coverage changes when the loci are rerun with `--own-coverage`, which reports for each set
    the sum of its own `alpha`. In 5,945 of them the two values differ by more than 1e-12. No

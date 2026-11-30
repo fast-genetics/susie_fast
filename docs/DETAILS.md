@@ -77,7 +77,7 @@ datasets and the scripts are in [`docs/VALIDATION.md`](VALIDATION.md).
 
 * **Fits, bit for bit.** 39,768 regions from seven datasets (GTEx v8 eQTL of 49 tissues from
   the eQTL Catalogue with a matching and a mismatched 1000 Genomes panel, four GWAS from the
-  GWAS Catalog, and loci of a production run with the INTERVAL panel), each fitted by stock
+  GWAS Catalog, and loci of a private production run with the INTERVAL panel), each fitted by stock
   susieR 0.12.35 and 0.14.2 under up to 44 configurations of `susie_rss()` (`L`, coverage,
   purity, residual variance, the three prior-variance methods, z or beta and se, with and
   without `n` and `var_y`, prior weights, null weight, `refine`, iteration limits and
@@ -88,7 +88,7 @@ datasets and the scripts are in [`docs/VALIDATION.md`](VALIDATION.md).
 * **The batch command, end to end.** `susie_fast finemap` reads, matches, orients and fits by
   itself. On the 31,300 fitted public regions it used the same variants, z, `n`, credible sets
   and iterations as the stock pipeline, with PIPs identical, for both susieR versions.
-* **A real production run.** All 491,682 loci of a fine-mapping run made in August 2026 with
+* **A real production run (private).** All 491,682 loci of a fine-mapping run made with
   plink2 and susieR 0.12.35 (436,696 credible sets, 14.1 million credible-set members) were
   reproduced with 0 differences.
 
