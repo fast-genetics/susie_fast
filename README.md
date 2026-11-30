@@ -166,7 +166,6 @@ Stephens; please cite their papers, not this repository:
 - [AGENTS.md](AGENTS.md): every command and option, compact, for people, scripts and AI agents
 - [docs/VALIDATION.md](docs/VALIDATION.md): how it was tested, and how to repeat it
 - [docs/DETAILS.md](docs/DETAILS.md): all timings, every way of calling it, what "the same numbers" means exactly, and what of susieR is reproduced on purpose
-- Agent skill: [fast-genetics/skills](https://github.com/fast-genetics/skills)
 - [Contributing](https://github.com/fast-genetics/skills/blob/main/CONTRIBUTING.md), and how to report a result that differs from the original
 
 Written by Claude (Anthropic's AI model) under the direction of nickhir.
