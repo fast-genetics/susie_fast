@@ -157,9 +157,18 @@ release is reproduced.
   slightly different last digits than R's own reference BLAS; susie_fast matches the reference
   BLAS exactly. See the README.
 
+* **Reproducing an existing R pipeline to the last bit.** Add `--allele-match first
+  --number-parsing fread` to `finemap`: a pipeline that joins on the unordered pair of alleles
+  takes the first panel variant, and `data.table::fread` does not always return the double
+  nearest to a decimal string (susie_fast parses exactly by default).
+* **`coverage` of a credible set.** susieR up to 0.14.2 can report another set's coverage
+  for a set kept after one that failed the purity filter; susie_fast copies this. Membership,
+  PIPs and purity are not affected. `--own-coverage` reports each set's own value.
+
 ## Do not
 
 * Do not pass a VCF or PGEN panel; convert it with `plink2 --make-bed` first.
+* Do not expect individual-level `susie()`; only `susie_rss()` is reproduced.
 * Do not sort or subset the variants of `fit` inputs separately for the table and the matrix.
 * Do not expect chromosome X to work.
 * Do not use `--n-purity` below 2 or `--threads 0`; both are refused.
