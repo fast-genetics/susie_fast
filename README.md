@@ -36,16 +36,16 @@ chmod +x susie_fast && ./susie_fast selftest
 
 One file, nothing else to install. That is the Linux binary for Intel or AMD processors
 (x86-64, glibc 2.17 or newer), the reference platform: its exact mode is bit-identical to
-susieR. The other platforms have native binaries on the
+susieR on the same machine. The other platforms have native binaries on the
 [release page](https://github.com/fast-genetics/susie_fast/releases/latest):
 
 | Platform | File | PIPs against the reference |
 |---|---|---|
 | Linux, Intel or AMD | `susie_fast-x86_64-linux` | the reference |
-| Linux, ARM | `susie_fast-aarch64-linux` | within 1e-6 (measured: 9e-8) |
-| macOS, Apple silicon (M chips) | `susie_fast-aarch64-macos` | within 1e-6 (measured: 5e-8) |
+| Linux, ARM | `susie_fast-aarch64-linux` | identical (same maths library as the reference) |
+| macOS, Apple silicon (M chips) | `susie_fast-aarch64-macos` | within 1e-6 (measured: 4e-8) |
 | macOS, Intel | `susie_fast-x86_64-macos` | within 1e-6 (measured: 4e-8) |
-| Windows, Intel or AMD | `susie_fast-x86_64-windows.exe` | within 1e-6 (measured: 6e-8) |
+| Windows, Intel or AMD | `susie_fast-x86_64-windows.exe` | within 1e-6 (measured: 3e-8) |
 
 Off the reference platform the last digits can differ, because `exp`, `log` and `pow` come
 from the maths library of the operating system; susieR itself differs between these systems
