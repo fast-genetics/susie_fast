@@ -17,7 +17,7 @@ commands:
   ld         PLINK genotype file + variant list -> the LD matrix plink2 --r-unphased would write
   finemap    regions + summary statistics + LD panel -> credible sets for all regions, in batch
   window     table.gz chr:start-end -> the lines of a tabix-indexed table in a window
-  selftest   quick check of the R-arithmetic helpers on this machine
+  selftest   quick check on this machine: R arithmetic, and four bundled cases against susieR
   version
 
 Run 'susie_fast <command> --help' for the options of a command.
@@ -53,10 +53,20 @@ model options (names and defaults are susie_rss()'s)
   --check-prior true                  --refine false
 
 reproducibility
+  --exact                           the exact mode: the numbers of susieR and of the stock R pipeline,
+                                    errors of the original included. Turns every correction off
+                                    at once: for 'fit' that is --own-coverage and
+                                    --number-parsing; for 'finemap' also --allele-match. Use it
+                                    to reproduce a published analysis
   --susier-version 0.14.2|0.12.35   which susieR release to reproduce (default 0.14.2)
-  --own-coverage                    report each credible set's own coverage. susieR up to 0.14.2 can
-                                    report another set's coverage when an impure set was dropped
-                                    (docs/susieR_coverage_issue.R); off by default to match it
+  --own-coverage true|false         a correction, on by default: each credible set is reported
+                                    with its own coverage. susieR up to 0.14.2 can report another
+                                    set's coverage when an impure set was dropped
+                                    (docs/susieR_coverage_issue.R); false or --exact gives that
+  --number-parsing exact|fread      a correction, 'exact' by default: decimal text (--sumstats, a
+                                    text --ld) becomes the nearest double. 'fread' or --exact
+                                    reads it as R does (read.table and data.table::fread), which
+                                    is one unit in the last place off for a few values in 10,000
   --seed 1                          as set.seed(seed) just before the call; only matters for the
                                     purity of credible sets larger than --n-purity
 
@@ -137,7 +147,7 @@ fn is_bool(s: &str) -> bool { matches!(s.to_ascii_lowercase().as_str(), "true" |
 pub const MODEL_KEYS: &[&str] = &["L", "coverage", "min-abs-corr", "n-purity", "residual-variance", "estimate-prior-method",
     "scaled-prior-variance", "prior-variance", "null-weight", "max-iter", "tol", "check-null-threshold", "prior-tol",
     "susier-version", "seed"];
-pub const MODEL_FLAGS: &[&str] = &["estimate-residual-variance", "estimate-prior-variance", "standardize", "check-prior", "refine", "own-coverage"];
+pub const MODEL_FLAGS: &[&str] = &["estimate-residual-variance", "estimate-prior-variance", "standardize", "check-prior", "refine", "own-coverage", "exact"];
 
 /// susie_rss()'s defaults, then what the command line changes. Returns (options, prior_variance).
 pub fn model_options(a: &Args) -> Result<(Options, f64), String> {
@@ -167,7 +177,12 @@ pub fn model_options(a: &Args) -> Result<(Options, f64), String> {
     if let Some(v) = a.f64("prior-tol")? { o.prior_tol = v; }
     if let Some(v) = a.bool("check-prior")? { o.check_prior = v; }
     if let Some(v) = a.bool("refine")? { o.refine = v; }
-    if let Some(v) = a.bool("own-coverage")? { o.own_coverage = v; }
+    // the improved mode is the default; --exact turns every correction off at once
+    o.own_coverage = match (a.bool("own-coverage")?, a.flag("exact")) {
+        (Some(true), true) => return Err("--exact reports susieR's coverage column and cannot be combined with --own-coverage".into()),
+        (Some(v), _) => v,
+        (None, exact) => !exact,
+    };
     o.compat = match a.get("susier-version").unwrap_or("0.14.2") {
         "0.14.2" => Compat::V0_14_2,
         "0.12.35" => Compat::V0_12_35,
@@ -216,13 +231,19 @@ pub fn fit(argv: &[String]) -> i32 {
 
 fn fit_inner(argv: &[String]) -> Result<i32, String> {
     let mut known: Vec<&str> = vec!["sumstats", "ld", "out", "z-col", "beta-col", "se-col", "id-col", "prior-weight-col", "ld-format",
-        "n", "var-y", "threads", "out-bin", "z-bin", "bhat-bin", "shat-bin", "prior-weights-bin", "rng-state-in", "rng-state-out"];
+        "n", "var-y", "threads", "number-parsing", "out-bin", "z-bin", "bhat-bin", "shat-bin", "prior-weights-bin", "rng-state-in", "rng-state-out"];
     known.extend_from_slice(MODEL_KEYS);
     let mut flags: Vec<&str> = vec!["full", "dimnames-asymmetric"];
     flags.extend_from_slice(MODEL_FLAGS);
     let a = Args::parse(argv, &known, &flags)?;
     a.threads()?;
     let (mut opt, prior_variance) = model_options(&a)?;
+    // a correction: text is parsed to the nearest double, unless R's reading is asked for
+    let as_r = match (a.get("number-parsing"), a.flag("exact")) {
+        (None, exact) => exact, (Some("fread"), _) => true, (Some("exact"), false) => false,
+        (Some("exact"), true) => return Err("--exact reads numbers as R does, which is --number-parsing fread; leave --number-parsing out".into()),
+        (Some(v), _) => return Err(format!("--number-parsing: '{v}' is not exact or fread")) };
+    io::PARSE_AS_R.store(as_r, std::sync::atomic::Ordering::Relaxed);
     let started = Instant::now();
 
     // ---- inputs ------------------------------------------------------------------------------
@@ -333,10 +354,13 @@ fn fit_inner(argv: &[String]) -> Result<i32, String> {
             matrix_tsv(&format!("{prefix}.mu2.tsv"), &fit.mu2, l, pp)?;
             matrix_tsv(&format!("{prefix}.lbf_variable.tsv"), &fit.lbf_variable, l, pp)?;
         }
-        let js = format!("{{\n  \"status\": \"ok\",\n  \"susie_fast_version\": {},\n  \"reproduces_susieR\": {},\n  \"n_variants\": {},\n  \"L\": {},\n  \"converged\": {},\n  \"niter\": {},\n  \"elbo\": {},\n  \"sigma2\": {},\n  \"V\": {},\n  \"lbf\": {},\n  \"n_credible_sets\": {},\n  \"null_index\": {},\n  \"seconds_read\": {:.4},\n  \"seconds_fit\": {:.4},\n  \"threads\": {}\n}}\n",
+        // a correction that changed this result is said so (the improved mode against susieR)
+        let n_corrected = fit.sets.iter().filter(|s| s.coverage.to_bits() != s.coverage_susier.to_bits()).count();
+        if n_corrected > 0 { eprintln!("susie_fast: the coverage of {n_corrected} credible set(s) is corrected: susieR reports another set's value there (--exact for susieR's)"); }
+        let js = format!("{{\n  \"status\": \"ok\",\n  \"susie_fast_version\": {},\n  \"reproduces_susieR\": {},\n  \"n_variants\": {},\n  \"L\": {},\n  \"converged\": {},\n  \"niter\": {},\n  \"elbo\": {},\n  \"sigma2\": {},\n  \"V\": {},\n  \"lbf\": {},\n  \"n_credible_sets\": {},\n  \"exact_mode\": {},\n  \"coverage_corrected_sets\": {},\n  \"null_index\": {},\n  \"seconds_read\": {:.4},\n  \"seconds_fit\": {:.4},\n  \"threads\": {}\n}}\n",
             json_str(env!("CARGO_PKG_VERSION")), json_str(match opt.compat { Compat::V0_14_2 => "0.14.2", Compat::V0_12_35 => "0.12.35" }),
             p_out, l, fit.converged, fit.niter, json_vec(&fit.elbo), json_f(fit.sigma2), json_vec(&fit.v), json_vec(&fit.lbf),
-            fit.sets.len(), fit.null_index, t_read, t_fit, rayon::current_num_threads());
+            fit.sets.len(), a.flag("exact"), n_corrected, fit.null_index, t_read, t_fit, rayon::current_num_threads());
         std::fs::write(format!("{prefix}.summary.json"), js).map_err(|e| format!("cannot write: {e}"))?;
         if !fit.converged {
             eprintln!("susie_fast fit: IBSS algorithm did not converge in {} iterations. Please check consistency between summary statistics and LD matrix.", opt.max_iter);
@@ -488,8 +512,52 @@ pub fn libm_fingerprint() -> Vec<(&'static str, u64)> {
     ]
 }
 
+/// A subset of the bundled cases of tests/golden, with the PIPs stock susieR 0.14.2 returns for
+/// them (tests/golden/selftest_pips.f64, cut from pips_0.14.2.f64): name, z, LD matrix, options.
+const SELF_CASES: [(&str, &[u8], &[u8], &[&str]); 4] = [
+    ("case01_plain", include_bytes!("../tests/golden/case01_plain/z.f64"), include_bytes!("../tests/golden/case01_plain/ld.f64"), &["--n", "200"]),
+    ("case01_plain, residual variance", include_bytes!("../tests/golden/case01_plain/z.f64"), include_bytes!("../tests/golden/case01_plain/ld.f64"), &["--n", "200", "--estimate-residual-variance", "true"]),
+    ("case05_na_z", include_bytes!("../tests/golden/case05_na_z/z.f64"), include_bytes!("../tests/golden/case05_na_z/ld.f64"), &["--n", "200"]),
+    ("case15_big_set", include_bytes!("../tests/golden/case15_big_set/z.f64"), include_bytes!("../tests/golden/case15_big_set/ld.f64"), &["--n", "300000"]),
+];
+const SELF_PIPS: &[u8] = include_bytes!("../tests/golden/selftest_pips.f64");
+const SELF_LIBM: &str = include_str!("../tests/golden/libm_fingerprint.txt");
+
+/// Fits the bundled cases with --exact and compares the PIPs with susieR's. Bit for bit where the
+/// maths library is the reference's; elsewhere susieR itself differs in the last digits, so to 1e-4.
+/// Returns (all cases pass, every PIP equal to the last bit).
+fn selftest_cases(same_libm: bool) -> (bool, bool) {
+    let dir = std::env::temp_dir().join(format!("susie_fast_selftest_{}", std::process::id()));
+    let (mut off, mut all_ok, mut all_bits) = (0usize, true, true);
+    for (name, z, ld, flags) in SELF_CASES {
+        let p = z.len() / 8;
+        let want: Vec<f64> = SELF_PIPS[8 * off..8 * (off + p)].chunks_exact(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect();
+        off += p;
+        let out = dir.join("out");
+        let (ok, bits) = (|| -> Option<(bool, bool)> {
+            std::fs::create_dir_all(&dir).ok()?;
+            std::fs::write(dir.join("z.f64"), z).ok()?;
+            std::fs::write(dir.join("ld.f64"), ld).ok()?;
+            let s = |x: &std::path::Path| x.to_str().map(|v| v.to_string());
+            let mut argv: Vec<String> = ["--exact", "--ld-format", "f64", "--seed", "1", "--threads", "1"].iter().map(|v| v.to_string()).collect();
+            argv.extend(["--ld".to_string(), s(&dir.join("ld.f64"))?, "--z-bin".to_string(), s(&dir.join("z.f64"))?, "--out-bin".to_string(), s(&out)?]);
+            argv.extend(flags.iter().map(|v| v.to_string()));
+            if fit(&argv) != 0 { return Some((false, false)); }
+            let got: Vec<f64> = std::fs::read(out.join("pip.f64")).ok()?.chunks_exact(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect();
+            let bits = got.len() == p && got.iter().zip(&want).all(|(a, b)| a.to_bits() == b.to_bits());
+            let near = got.len() == p && got.iter().zip(&want).all(|(a, b)| (a - b).abs() <= 1e-4);
+            Some((if same_libm { bits } else { near }, bits))
+        })().unwrap_or((false, false));
+        all_bits &= bits;
+        if !ok { println!("bundled case {name}: MISMATCH"); all_ok = false; }
+        let _ = std::fs::remove_dir_all(&out);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    (all_ok, all_bits)
+}
+
 pub fn selftest(argv: &[String]) -> i32 {
-    const HELP: &str = "susie_fast selftest\n\nChecks the pieces of R arithmetic this program reimplements (random numbers, long-double sums)\nand prints a fingerprint of the machine's maths library. No options. Exit status 0 if all is well.\n";
+    const HELP: &str = "susie_fast selftest\n\nChecks the pieces of R arithmetic this program reimplements (random numbers, long-double sums),\nfits four bundled cases and compares them with the stored results of stock susieR, and prints\na fingerprint of the machine's maths library. No options. Exit status 0 if all is well.\n";
     if argv.iter().any(|a| a == "--help" || a == "-h") { print!("{HELP}"); return 0; }
     if !argv.is_empty() { eprint!("{HELP}"); return 2; }
     println!("CPU code path: {}", crate::simd::describe());
@@ -503,5 +571,11 @@ pub fn selftest(argv: &[String]) -> i32 {
         && crate::rmath::rmedian(&mut [0.3, 0.1, 0.25, 0.7]).to_bits() == 0.27500000000000002f64.to_bits();
     println!("R random numbers: {}", if ok_rng { "ok" } else { "MISMATCH" });
     println!("long-double sums: {}", if ok_sum && ok_mean { "ok" } else { "MISMATCH" });
-    if ok_rng && ok_sum && ok_mean { 0 } else { 1 }
+    let fp: Vec<String> = libm_fingerprint().iter().map(|(name, h)| format!("libm {name}: {h:016x}")).collect();
+    let same_libm = fp.iter().map(|l| l.as_str()).eq(SELF_LIBM.lines());
+    let (ok_cases, bits) = selftest_cases(same_libm);
+    println!("bundled cases against stock susieR 0.14.2 ({} fits, {}): {}", SELF_CASES.len(),
+             if bits { "every PIP bit for bit" } else if same_libm { "every PIP must be equal bit for bit" } else { "PIPs to 1e-4, the maths library of this machine is not the reference's" },
+             if ok_cases { "ok" } else { "MISMATCH" });
+    if ok_rng && ok_sum && ok_mean && ok_cases { 0 } else { 1 }
 }
