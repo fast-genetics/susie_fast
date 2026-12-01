@@ -36,7 +36,7 @@ run_fast <- function(args, R, seed = 1, version = as.character(packageVersion("s
     dir.create(dir, showWarnings = FALSE, recursive = TRUE)
     wb <- function(x, name) { f <- file.path(dir, name); writeBin(as.double(x), f); f }
     ld <- if (is.character(R)) c(R, "--ld-format", "f32") else c(wb(as.vector(t(R)), "ld.f64"), "--ld-format", "f64")
-    cmd <- c("fit", "--ld", ld, "--out-bin", file.path(dir, "out"),
+    cmd <- c("fit", "--exact", "--ld", ld, "--out-bin", file.path(dir, "out"),
              "--seed", seed, "--susier-version", version, "--threads", threads, fast_flags(args))
     if (!is.null(args$z)) cmd <- c(cmd, "--z-bin", wb(args$z, "z.f64"))
     if (!is.null(args$bhat)) cmd <- c(cmd, "--bhat-bin", wb(args$bhat, "bhat.f64"))

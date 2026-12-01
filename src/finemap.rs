@@ -59,6 +59,9 @@ what is fine-mapped
                            (duplicate_variant)
 
 model options: the same as 'susie_fast fit' (see 'susie_fast fit --help'), plus
+  --exact                       the exact mode: the result of the stock R pipeline (tabix, fread,
+                                plink2, susie_rss), its errors included. The same as
+                                --allele-match first --number-parsing fread --own-coverage false
   --refit-L1-if-not-converged   if IBSS does not converge, refit with L = 1 and report that
   --purity-from-ld              credible sets as susie_get_cs(fit, Xcorr = R) with the LD matrix
                                 itself, after set.seed(seed), instead of the sets inside the fit
@@ -417,7 +420,13 @@ fn finish(r: &Region, prep: &Prep, keep: &[usize], ld: Vec<f32>, t_ld: f64, pane
     t[2] = t2.elapsed().as_secs_f64();
     let n_flipped = flip.iter().filter(|&&f| f).count();
     let max_abs_z = z.iter().fold(0.0f64, |m, v| m.max(v.abs()));
-    let note = if prep.n_ambiguous == 0 { String::new() } else { format!("{} panel variants left out: each matches several rows of the summary statistics with different values", prep.n_ambiguous) };
+    let mut note = if prep.n_ambiguous == 0 { String::new() } else { format!("{} panel variants left out: each matches several rows of the summary statistics with different values", prep.n_ambiguous) };
+    // a correction that changed this region's result is said so
+    let n_corrected = fit.sets.iter().filter(|s| s.coverage.to_bits() != s.coverage_susier.to_bits()).count();
+    if n_corrected > 0 {
+        if !note.is_empty() { note.push_str("; "); }
+        note.push_str(&format!("coverage of {n_corrected} credible set(s) corrected: susieR reports another set's value"));
+    }
     let line = format!("{head}\t{}\t{}\t{}\t{}\t{}\t{}\tok\t{}\t{}\t{}\t{}\t{:.4}\t{:.4}\t{:.4}\t{note}\n", ss.len(), n_panel, p, n_flipped,
         n.map(fmt_f).unwrap_or(na.clone()), fmt_f(max_abs_z), if converged_full { "TRUE" } else { "FALSE" }, niter_full, l_used, fit.sets.len(), t[0], t[1], t[2]);
 
@@ -535,9 +544,15 @@ fn finemap_inner(argv: &[String]) -> Result<i32, String> {
         maf: a.f64("maf")?.unwrap_or(0.01), min_variants: a.usize("min-variants")?.unwrap_or(20), max_variants: a.usize("max-variants")?.unwrap_or(30000), all_variants: a.flag("all-variants"),
         opt, prior_variance, refit_l1: a.flag("refit-L1-if-not-converged"), purity_from_ld: a.flag("purity-from-ld"),
         seed: a.seed()?,
-        match_first: match a.get("allele-match").unwrap_or("exact") { "exact" => false, "first" => true, v => return Err(format!("--allele-match: '{v}' is not exact or first")) },
+        match_first: match (a.get("allele-match"), a.flag("exact")) {
+            (None, exact) => exact, (Some("first"), _) => true, (Some("exact"), false) => false,
+            (Some("exact"), true) => return Err("--exact reproduces the stock pipeline, which is --allele-match first; leave --allele-match out".to_string()),
+            (Some(v), _) => return Err(format!("--allele-match: '{v}' is not exact or first")) },
         phenotype_col_given: a.has("phenotype-col"),
-        fread: match a.get("number-parsing").unwrap_or("exact") { "exact" => false, "fread" => true, v => return Err(format!("--number-parsing: '{v}' is not exact or fread")) },
+        fread: match (a.get("number-parsing"), a.flag("exact")) {
+            (None, exact) => exact, (Some("fread"), _) => true, (Some("exact"), false) => false,
+            (Some("exact"), true) => return Err("--exact reproduces the stock pipeline, which is --number-parsing fread; leave --number-parsing out".to_string()),
+            (Some(v), _) => return Err(format!("--number-parsing: '{v}' is not exact or fread")) },
         max_union: if a.flag("no-ld-sharing") { 0 } else { a.usize("ld-sharing-max-variants")?.unwrap_or(16000) },
         mem_budget: match a.f64("max-memory")? {
             Some(gb) if gb > 0.0 && gb.is_finite() => (gb * 1e9) as u64,

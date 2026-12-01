@@ -1,0 +1,31 @@
+# Apptainer / Singularity image of the original that susie_fast is compared with:
+# R 4.5.3 with the reference (netlib) BLAS and LAPACK 3.11, susieR 0.14.2, data.table,
+# plink2 and tabix, at the exact builds listed in environment.yml (conda-forge and bioconda).
+# susieR 0.12.35, the older release, is installed in a second library.
+#   apptainer build susieR_original.sif container/original/susieR_original.def     (from the repository root)
+#   apptainer exec susieR_original.sif Rscript -e 'library(susieR); packageVersion("susieR")'
+#   apptainer exec susieR_original.sif Rscript -e 'library(susieR, lib.loc = "/opt/susieR_0.12.35")'
+#   apptainer exec susieR_original.sif plink2 --version
+Bootstrap: docker
+From: mambaorg/micromamba:2.0.5
+
+%files
+    container/original/environment.yml /opt/environment.yml
+
+%post
+    micromamba create -y -p /opt/original -f /opt/environment.yml
+    micromamba clean -a -y
+    mkdir -p /opt/susieR_0.12.35
+    /opt/original/bin/Rscript -e 'install.packages("https://cran.r-project.org/src/contrib/Archive/susieR/susieR_0.12.35.tar.gz", repos = NULL, type = "source", lib = "/opt/susieR_0.12.35")'
+
+%environment
+    export PATH=/opt/original/bin:$PATH
+    export LC_ALL=C.UTF-8
+
+%test
+    Rscript -e 'stopifnot(packageVersion("susieR") == "0.14.2", grepl("libblas", extSoftVersion()[["BLAS"]]))'
+    Rscript -e 'stopifnot(packageVersion("susieR", lib.loc = "/opt/susieR_0.12.35") == "0.12.35")'
+    plink2 --version
+
+%help
+    The original pipeline susie_fast reproduces: susieR 0.14.2 (and 0.12.35) in R with the reference BLAS, plink2, tabix.

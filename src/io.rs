@@ -34,11 +34,18 @@ pub fn fmt_f(x: f64) -> String {
     if x.is_nan() { "NA".into() } else if x.is_infinite() { if x > 0.0 { "Inf".into() } else { "-Inf".into() } } else { format!("{x}") }
 }
 
+/// How decimal text is turned into a double by the readers of this module: false (the default)
+/// gives the nearest double, true gives what R gives (`--number-parsing fread`, set by `fit`).
+/// R's own parser (read.table, as.numeric) and data.table::fread do the same arithmetic and are
+/// not always correctly rounded; see finemap::parse_fread.
+pub static PARSE_AS_R: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 fn parse_token(t: &str) -> Option<f64> {
     match t {
         "NA" | "NaN" | "nan" | "" => Some(f64::NAN),
         "Inf" | "inf" => Some(f64::INFINITY),
         "-Inf" | "-inf" => Some(f64::NEG_INFINITY),
+        _ if PARSE_AS_R.load(std::sync::atomic::Ordering::Relaxed) => { let v = crate::finemap::parse_fread(t); if v.is_nan() { None } else { Some(v) } }
         _ => t.parse::<f64>().ok(),
     }
 }
