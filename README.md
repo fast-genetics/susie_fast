@@ -5,13 +5,13 @@
 <p align="center">
   <a href="https://github.com/fast-genetics/susie_fast/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/fast-genetics/susie_fast?color=2a78d6"></a>
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-GPL--3.0-2a78d6"></a>
-  <a href="#install"><img alt="platform" src="https://img.shields.io/badge/platform-Linux%20x86--64-59636e"></a>
+  <a href="#install"><img alt="platform" src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-59636e"></a>
   <a href="docs/VALIDATION.md"><img alt="validated" src="https://img.shields.io/badge/validated-2%2C460%20regions%20identical-1baf7a"></a>
 </p>
 
 | 24× | 14× | 4.5× | 0 of 2,460 | 1 file |
 |:---:|:---:|:---:|:---:|:---:|
-| less time than `susie_rss()` for the model fit | less time than a typical pipeline, summary statistics to credible sets | less memory (800 GWAS loci: 3.3 GB instead of 15 GB) | regions differ from susieR 0.14.2 | no dependencies, Linux x86-64 |
+| less time than `susie_rss()` for the model fit | less time than a typical pipeline, summary statistics to credible sets | less memory (800 GWAS loci: 3.3 GB instead of 15 GB) | regions differ from susieR 0.14.2 | no dependencies; Linux, macOS, Windows |
 
 susie_fast is a rewrite of susieR's summary-statistics fit in Rust, together with the work
 around it: reading the summary statistics, matching them to a reference panel and computing
@@ -34,11 +34,28 @@ curl -L -o susie_fast https://github.com/fast-genetics/susie_fast/releases/lates
 chmod +x susie_fast && ./susie_fast selftest
 ```
 
-One file, nothing else to install. Linux on Intel or AMD (x86-64), glibc 2.17 or newer. On
-other systems (a Mac, ARM) use the container, which runs the same binary:
-`apptainer pull docker://ghcr.io/fast-genetics/susie_fast:latest` or
-`docker run --rm ghcr.io/fast-genetics/susie_fast:latest --help`. From source: `./build.sh` (needs a
-Rust toolchain).
+One file, nothing else to install. That is the Linux binary for Intel or AMD processors
+(x86-64, glibc 2.17 or newer), the reference platform: its exact mode is bit-identical to
+susieR. The other platforms have native binaries on the
+[release page](https://github.com/fast-genetics/susie_fast/releases/latest):
+
+| Platform | File | Results |
+|---|---|---|
+| Linux, Intel or AMD | `susie_fast-x86_64-linux` | the reference |
+| Linux, ARM | `susie_fast-aarch64-linux` | PLATFORM_ARM_LINUX |
+| macOS, Apple silicon (M chips) | `susie_fast-aarch64-macos` | PLATFORM_MAC_ARM |
+| macOS, Intel | `susie_fast-x86_64-macos` | PLATFORM_MAC_INTEL |
+| Windows, Intel or AMD | `susie_fast-x86_64-windows.exe` | PLATFORM_WINDOWS |
+
+Off the reference platform the last digits can differ, because `exp`, `log` and `pow` come
+from the maths library of the operating system; susieR itself differs between these systems
+in the same way. `susie_fast selftest` says what was compared on your machine. On macOS, allow
+the downloaded file to run with `xattr -d com.apple.quarantine susie_fast-aarch64-macos`.
+
+Container (Apptainer / Singularity), the Linux binary with tabix:
+`curl -L -O https://github.com/fast-genetics/susie_fast/releases/latest/download/susie_fast.sif`,
+then `apptainer run susie_fast.sif --help`. Docker: `docker build -f container/Dockerfile -t susie_fast .`
+From source: `./build.sh` (needs a Rust toolchain).
 
 ## Quick start
 

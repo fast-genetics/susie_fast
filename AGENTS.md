@@ -12,7 +12,10 @@ curl -L -o susie_fast https://github.com/fast-genetics/susie_fast/releases/lates
 chmod +x susie_fast && ./susie_fast selftest     # Linux x86-64, glibc 2.17 or newer, nothing else needed
 ```
 
-Container: `apptainer pull docker://ghcr.io/fast-genetics/susie_fast:latest` (or `docker run ghcr.io/fast-genetics/susie_fast:latest`).
+Other platforms, same release page: `susie_fast-aarch64-linux`, `susie_fast-aarch64-macos` (M chips),
+`susie_fast-x86_64-macos`, `susie_fast-x86_64-windows.exe`. Linux x86-64 is the reference platform
+(`--exact` is bit-identical to susieR there); the others agree with it within a small tolerance, see
+the README. Container: `susie_fast.sif` on the release page (`apptainer run susie_fast.sif ...`).
 
 ## Pick the command
 
@@ -242,7 +245,7 @@ cargo test --release -- --test-threads=1     # about two minutes
 | File | Holds |
 |---|---|
 | `src/susie.rs` | the fit: `susie_rss()` of susieR, operation for operation, and the credible sets |
-| `src/xtx.rs`, `src/ld80.rs`, `src/simd.rs` | the matrix products in the summation order of R's reference BLAS; R's long-double sums; the vector code |
+| `src/xtx.rs`, `src/ld80.rs`, `src/simd.rs`, `src/pread.rs` | the matrix products in the summation order of R's reference BLAS; R's long-double sums; the vector code |
 | `src/brent.rs`, `src/rmath.rs`, `src/rrng.rs` | R's `optimize()`, its maths helpers, `set.seed()` and `sample()` |
 | `src/panel.rs` | reading a PLINK fileset and the LD matrix of `plink2 --r-unphased` |
 | `src/finemap.rs`, `src/tabix.rs`, `src/io.rs` | the batch command: reading summary statistics, matching to the panel, scheduling, output tables |
@@ -274,6 +277,21 @@ cargo test --release -- --test-threads=1     # about two minutes
 * Benchmarks: `validation/bench/bench_region.sh` (one region, stock against susie_fast) and
   `bench_regions.sh` (whole runs) write the tables that `summarise_bench.R` and
   `plot_bench.R` turn into `docs/BENCHMARKS.md` and the charts.
+* **Platforms.** Linux x86-64 is the reference: bit-identical in exact mode. macOS (Apple
+  silicon and Intel), Windows x86-64 and Linux arm64 are built natively and must agree with it
+  within the tolerance of `tests/golden.rs`. No code that only one architecture can run
+  without a portable path beside it (`src/ld80.rs`: x87 assembly and the same arithmetic in
+  integers, tested against each other; `src/simd.rs`: the AVX versions are x86-64 only).
+  Check the other targets before pushing: `cargo check --release --tests --target aarch64-apple-darwin`
+  (and `x86_64-pc-windows-msvc`, `aarch64-unknown-linux-gnu`), after `rustup target add`.
+* **CI minutes are limited** (2,000 a month while the repository is private; a macOS minute
+  counts ten times, a Windows minute twice). `ci.yml` runs on Linux only, once per pull
+  request and on main. `native.yml` builds and tests the other platforms and runs on a
+  release tag or by hand (`gh workflow run native.yml --ref <branch>`); run it by hand once
+  before a release that touches platform-specific code, not on every push.
+* **Releasing.** Tag `vX.Y.Z` on a commit of main that CI has tested. `release.yml` attaches
+  the binaries of all platforms. Then build the Apptainer image locally and attach it:
+  `container/build_sif.sh X.Y.Z`. No container image is built in a GitHub Action.
 * Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## What must never be written here
