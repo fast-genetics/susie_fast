@@ -8,8 +8,10 @@
 //! arithmetic through inline assembly (x86-64 only), `soft` computes the same in integer
 //! arithmetic and runs anywhere. x86-64 uses `x87` (SUSIE_FAST_LD80=soft forces the other, for
 //! testing); every other architecture uses `soft`, so its sums are those of R on x86-64.
+//! Windows uses `soft` too: it starts a process with the x87 unit set to 53 bits of precision,
+//! so the assembly would not compute in extended precision there.
 
-#[cfg(target_arch = "x86_64")]
+#[cfg(all(target_arch = "x86_64", not(windows)))]
 fn use_soft() -> bool {
     static SOFT: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *SOFT.get_or_init(|| std::env::var("SUSIE_FAST_LD80").map(|v| v == "soft").unwrap_or(false))
@@ -17,7 +19,7 @@ fn use_soft() -> bool {
 
 macro_rules! pick {
     ($name:ident($($arg:expr),*)) => {{
-        #[cfg(target_arch = "x86_64")]
+        #[cfg(all(target_arch = "x86_64", not(windows)))]
         if !use_soft() { return x87::$name($($arg),*); }
         soft::$name($($arg),*)
     }};
@@ -25,7 +27,7 @@ macro_rules! pick {
 
 /// Which implementation runs here.
 pub fn describe() -> &'static str {
-    #[cfg(target_arch = "x86_64")]
+    #[cfg(all(target_arch = "x86_64", not(windows)))]
     if !use_soft() { return "x87"; }
     "software"
 }
@@ -54,7 +56,7 @@ pub fn sum_prod(a: &[f64], b: &[f64], buf: &mut Vec<f64>) -> f64 {
 /// differ from x87 only where an intermediate value leaves the range of the 80-bit format
 /// (above 2^16384 or below 2^-16382), which sums and products of doubles do not reach in
 /// practice. Non-finite input is handled in plain double arithmetic.
-#[cfg_attr(target_arch = "x86_64", allow(dead_code))]
+#[cfg_attr(all(target_arch = "x86_64", not(windows)), allow(dead_code))]
 pub mod soft {
     /// (-1)^neg * m * 2^e, with m == 0 or m >= 2^63
     #[derive(Clone, Copy)]
@@ -170,7 +172,7 @@ pub mod soft {
 }
 
 /// The x87 unit itself.
-#[cfg(target_arch = "x86_64")]
+#[cfg(all(target_arch = "x86_64", not(windows)))]
 mod x87 {
     use std::arch::asm;
 
@@ -326,7 +328,7 @@ mod x87 {
     }
 }
 
-#[cfg(all(test, target_arch = "x86_64"))]
+#[cfg(all(test, target_arch = "x86_64", not(windows)))]
 mod tests {
     use super::{soft, x87};
     struct Rng(u64);
