@@ -1,4 +1,4 @@
-# Match the summary statistics of one region to the reference panel, the way the stock
+# Match the summary statistics of one region to the reference panel, the way the
 # usual R pipeline does (tabix, fread, position and alleles).
 # Usage: Rscript prep_region.R <sumstats.tsv.gz> <chr> <start> <end> <phenotype or NA> <panel prefix> <out dir>
 # Environment: COLS (name map, as in docs/VALIDATION.md), TABIX.
