@@ -1,6 +1,5 @@
 # The stock pipeline over a list of regions, in one R session: for every region tabix + fread,
 # matching to the panel, plink2 for the LD matrix, susieR::susie_rss() with default settings.
-# The same steps as validation/03_stock_reference.R, one configuration, no digests.
 # Usage: Rscript stock_pipeline.R <regions.tsv> <panel prefix with {chr}> <out prefix> <scratch dir>
 # Environment: COLS, N_SCALE, PLINK2, TABIX as in docs/VALIDATION.md.
 # Writes <out prefix>.regions.tsv (one row per region with the seconds of each step and the time

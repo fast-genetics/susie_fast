@@ -47,6 +47,23 @@ fn window_reader_returns_the_window() {
     }
 }
 
+/// Does this machine have the maths library the recorded tables were made with (the one of
+/// tests/golden/libm_fingerprint.txt)? Then the numbers must be the recorded ones exactly;
+/// elsewhere the last digits move, as they do for susieR itself, and a tolerance applies.
+fn reference_libm() -> bool {
+    let here = String::from_utf8(bin().arg("selftest").output().unwrap().stdout).unwrap();
+    let here: Vec<&str> = here.lines().filter(|l| l.starts_with("libm")).collect();
+    let reference = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/libm_fingerprint.txt")).unwrap();
+    here == reference.lines().collect::<Vec<_>>()
+}
+
+/// Two numbers written as text: the same text on the reference maths library, within 1e-6 elsewhere.
+fn same_number(exact: bool, a: &str, b: &str, what: &str) {
+    if exact { assert_eq!(a, b, "{what}"); return; }
+    let (x, y): (f64, f64) = (a.parse().unwrap(), b.parse().unwrap());
+    assert!((x - y).abs() <= 1e-6, "{what}: {x} vs {y}");
+}
+
 fn table(path: &Path) -> Vec<Vec<String>> {
     let raw = std::fs::read(path).unwrap();
     let mut text = String::new();
@@ -58,6 +75,7 @@ fn table(path: &Path) -> Vec<Vec<String>> {
 #[test]
 fn finemap_reproduces_recorded_output() {
     let out = tmp("finemap");
+    let exact = reference_libm();
     for sharing in [&[][..], &["--no-ld-sharing"][..]] {
         let st = bin().current_dir(data()).args(["finemap", "--regions", "regions.tsv", "--sumstats", "sumstats.tsv.gz", "--bfile", "dummy",
             "--all-variants", "--threads", "2", "--out"]).arg(out.join("f")).args(sharing).output().unwrap();
@@ -69,15 +87,13 @@ fn finemap_reproduces_recorded_output() {
             let key = |r: &Vec<String>| [&r[0..9], &r[11..12]].concat(); // through n_flipped, n and status; max_abs_z and the fit follow
             assert_eq!(key(g), key(w));
         }
-        // the PIP of every variant: the recorded values were made on one machine; another maths
-        // library moves the last digits (see tests/golden.rs), hence the tolerance
+        // the PIP of every variant
         let (got, want) = (table(&out.join("f.variants.tsv.gz")), table(&data().join("expected/finemap.variants.tsv.gz")));
         assert_eq!(got.len(), want.len());
         for (g, w) in got.iter().zip(&want).skip(1) {
             assert_eq!(g[..8], w[..8], "variant rows differ");
             assert_eq!(g[11], w[11], "allele flip differs");
-            let (a, b): (f64, f64) = (g[12].parse().unwrap(), w[12].parse().unwrap());
-            assert!((a - b).abs() <= 1e-6, "PIP {a} vs {b} for {} in {}", g[2], g[0]);
+            same_number(exact, &g[12], &w[12], &format!("PIP of {} in {}", g[2], g[0]));
         }
     }
     let _ = std::fs::remove_dir_all(out);
@@ -88,6 +104,7 @@ fn finemap_reproduces_recorded_output() {
 fn example_gives_the_expected_tables() {
     let ex = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples");
     let out = tmp("example");
+    let exact = reference_libm();
     let st = bin().current_dir(&ex).args(["finemap", "--regions", "data/regions_gtex.tsv", "--sumstats", "data/gtex_liver_sort1.tsv.gz",
         "--bfile", "data/kg38_eur_sort1", "--chr-col", "chromosome", "--pos-col", "position", "--ref-col", "ref", "--alt-col", "alt",
         "--n-col", "an", "--n-scale", "0.5", "--phenotype-col", "molecular_trait_id", "--id-col", "rsid", "--threads", "2", "--out"])
@@ -97,10 +114,7 @@ fn example_gives_the_expected_tables() {
     assert_eq!(got.len(), want.len(), "number of credible sets");
     for (g, w) in got.iter().zip(&want).skip(1) {
         assert_eq!((&g[0], &g[1], &g[2], &g[7]), (&w[0], &w[1], &w[2], &w[7]), "credible set, its size or its top variant");
-        for k in [3, 10] { // coverage and the top PIP; the tolerance is for other maths libraries
-            let (a, b): (f64, f64) = (g[k].parse().unwrap(), w[k].parse().unwrap());
-            assert!((a - b).abs() <= 1e-6, "{} of {} {}: {a} vs {b}", want[0][k], g[0], g[1]);
-        }
+        for k in [3, 10] { same_number(exact, &g[k], &w[k], &format!("{} of {} {}", want[0][k], g[0], g[1])); } // coverage and the top PIP
     }
     // the memory budget decides how many regions run at once, never the numbers: with a budget
     // far below one region's matrix the three regions run one after the other and give the same files
