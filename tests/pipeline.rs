@@ -161,6 +161,100 @@ fn rows_are_matched_to_the_panel_variant_with_their_alleles() {
     let _ = std::fs::remove_dir_all(out);
 }
 
+/// The two modes. --exact is every correction switched off at once and nothing else; the default
+/// (improved) is every correction switched on. Each correction has its own switch.
+#[test]
+fn exact_mode_is_all_corrections_off() {
+    let ex = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples");
+    let out = tmp("modes");
+    let run = |name: &str, flags: &[&str]| -> std::process::Output {
+        bin().current_dir(&ex).args(["finemap", "--regions", "data/regions_gtex.tsv", "--sumstats", "data/gtex_liver_sort1.tsv.gz",
+            "--bfile", "data/kg38_eur_sort1", "--chr-col", "chromosome", "--pos-col", "position", "--ref-col", "ref", "--alt-col", "alt",
+            "--n-col", "an", "--n-scale", "0.5", "--phenotype-col", "molecular_trait_id", "--id-col", "rsid", "--all-variants", "--threads", "1", "--out"])
+            .arg(out.join(name)).args(flags).output().unwrap()
+    };
+    let files = |name: &str| -> Vec<Vec<u8>> {
+        let cs = std::fs::read(out.join(format!("{name}.cs.tsv"))).unwrap();
+        let t = table(&out.join(format!("{name}.regions.tsv")));
+        let keep: Vec<usize> = (0..t[0].len()).filter(|&i| !t[0][i].starts_with("seconds_")).collect(); // without the three timings
+        let regions: Vec<u8> = t.iter().flat_map(|r| keep.iter().map(|&i| r[i].clone()).collect::<Vec<_>>().join("\t").into_bytes()).collect();
+        let vars = table(&out.join(format!("{name}.variants.tsv.gz"))).iter().flat_map(|r| r.join("\t").into_bytes()).collect();
+        vec![cs, regions, vars]
+    };
+    for (name, flags) in [("exact", &["--exact"][..]), ("off", &["--allele-match", "first", "--number-parsing", "fread", "--own-coverage", "false"][..]),
+                          ("default", &[][..]), ("on", &["--allele-match", "exact", "--number-parsing", "exact", "--own-coverage", "true"][..])] {
+        let st = run(name, flags);
+        assert!(st.status.success(), "{name}: {}", String::from_utf8_lossy(&st.stderr));
+    }
+    assert_eq!(files("exact"), files("off"), "--exact against the three switches off");
+    assert_eq!(files("default"), files("on"), "the default against the three switches on");
+    // --exact cannot be combined with a correction switched on
+    for flags in [&["--exact", "--own-coverage"][..], &["--exact", "--allele-match", "exact"][..], &["--exact", "--number-parsing", "exact"][..]] {
+        let st = run("refused", flags);
+        assert_eq!(st.status.code(), Some(2), "{flags:?}: {}", String::from_utf8_lossy(&st.stderr));
+        assert!(String::from_utf8_lossy(&st.stderr).contains("--exact"), "{flags:?}");
+    }
+    let _ = std::fs::remove_dir_all(out);
+}
+
+/// The correction of the coverage column on a bundled case where it matters: susieR reports
+/// another set's coverage for a set kept after an impure one. The improved mode gives each set
+/// its own and says so; the exact mode gives susieR's. Members and purity are the same.
+#[test]
+fn own_coverage_is_corrected_and_reported() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/case15_big_set");
+    let out = tmp("coverage");
+    std::fs::create_dir_all(&out).unwrap();
+    let run = |name: &str, flags: &[&str]| -> (String, Vec<Vec<String>>) {
+        let st = bin().args(["fit", "--ld"]).arg(dir.join("ld.f64")).args(["--ld-format", "f64", "--seed", "1", "--threads", "1", "--out"]).arg(out.join(name))
+            .args(["--n", "300000", "--estimate-prior-variance", "false", "--z-bin", "{dir}/z.f64"].iter().map(|a| a.replace("{dir}", dir.to_str().unwrap()))).args(flags).output().unwrap();
+        assert!(st.status.success(), "{}", String::from_utf8_lossy(&st.stderr));
+        (String::from_utf8_lossy(&st.stderr).to_string(), table(&out.join(format!("{name}.cs.tsv"))))
+    };
+    let (log, improved) = run("improved", &[]);
+    let (log_exact, exact) = run("exact", &["--exact"]);
+    assert!(log.contains("is corrected"), "the improved mode must say that it corrected a coverage: {log}");
+    assert!(!log_exact.contains("is corrected"), "{log_exact}");
+    assert_eq!(improved.len(), exact.len());
+    let mut changed = 0;
+    for (i, e) in improved.iter().zip(&exact) {
+        assert_eq!((&i[0], &i[1], &i[3..]), (&e[0], &e[1], &e[3..]), "only the coverage column may differ");
+        if i[2] != e[2] { changed += 1; }
+    }
+    assert!(changed > 0);
+    assert!(std::fs::read_to_string(out.join("improved.summary.json")).unwrap().contains(&format!("\"coverage_corrected_sets\": {changed}")));
+    assert!(std::fs::read_to_string(out.join("exact.summary.json")).unwrap().contains("\"exact_mode\": true"));
+    let _ = std::fs::remove_dir_all(out);
+}
+
+/// `fit` reads decimal text as R does only in the exact mode. "2.36258437532526" is a number that
+/// R (read.table, as.numeric, data.table::fread) reads one unit in the last place too low.
+#[test]
+fn fit_reads_numbers_as_r_only_in_exact_mode() {
+    let out = tmp("parsing");
+    std::fs::create_dir_all(&out).unwrap();
+    std::fs::write(out.join("z.tsv"), "id\tz\na\t2.36258437532526\nb\t0.5\n").unwrap();
+    std::fs::write(out.join("ld.txt"), "1 0.1\n0.1 1\n").unwrap();
+    let z_of = |name: &str, flags: &[&str]| -> String {
+        let st = bin().args(["fit", "--n", "5000", "--threads", "1", "--sumstats"]).arg(out.join("z.tsv")).arg("--ld").arg(out.join("ld.txt"))
+            .args(["--ld-format", "text", "--out"]).arg(out.join(name)).args(flags).output().unwrap();
+        assert!(st.status.success(), "{}", String::from_utf8_lossy(&st.stderr));
+        let t = table(&out.join(format!("{name}.variants.tsv")));
+        let zc = t[0].iter().position(|h| h == "z").unwrap();
+        t[1][zc].clone()
+    };
+    let nearest = f64::from_bits(0x4002e692a310802b);
+    let as_r = f64::from_bits(0x4002e692a310802a);
+    assert_eq!(z_of("default", &[]).parse::<f64>().unwrap(), nearest);
+    assert_eq!(z_of("on", &["--number-parsing", "exact"]).parse::<f64>().unwrap(), nearest);
+    assert_eq!(z_of("exact", &["--exact"]).parse::<f64>().unwrap(), as_r);
+    assert_eq!(z_of("fread", &["--number-parsing", "fread"]).parse::<f64>().unwrap(), as_r);
+    let st = bin().args(["fit", "--exact", "--number-parsing", "exact", "--n", "5000", "--sumstats"]).arg(out.join("z.tsv")).arg("--ld").arg(out.join("ld.txt"))
+        .arg("--out").arg(out.join("x")).output().unwrap();
+    assert_eq!(st.status.code(), Some(2));
+    let _ = std::fs::remove_dir_all(out);
+}
+
 /// Inputs that must be refused with a message, not half-read or silently reinterpreted.
 #[test]
 fn bad_inputs_are_refused() {
