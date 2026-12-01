@@ -71,6 +71,7 @@ pub struct CredibleSet {
     pub l_index: usize,          // 1-based single-effect index ("L3")
     pub members: Vec<usize>,     // 0-based, ascending
     pub coverage: f64,
+    pub coverage_susier: f64,    // what susieR up to 0.14.2 reports; differs from the set's own after a dropped impure set
     pub purity_min: f64, pub purity_mean: f64, pub purity_median: f64,
 }
 
@@ -211,7 +212,7 @@ pub fn susie_get_cs<F: Fn(usize, usize) -> f64>(l: usize, p: usize, alpha: &[f64
     ordering.iter().map(|&o| {
         let k = is_pure[o];
         let cov = if own_coverage { claimed[included[k]] } else { claimed[included[o]] };
-        CredibleSet { l_index: included[k] + 1, members: sets[included[k]].clone(), coverage: cov,
+        CredibleSet { l_index: included[k] + 1, members: sets[included[k]].clone(), coverage: cov, coverage_susier: claimed[included[o]],
                       purity_min: purity[k].0, purity_mean: purity[k].1, purity_median: purity[k].2 }
     }).collect()
 }

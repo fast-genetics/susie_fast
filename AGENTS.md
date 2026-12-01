@@ -1,8 +1,9 @@
 # Using susie_fast (notes for AI agents and scripts)
 
 `susie_fast` is one command-line binary. It runs SuSiE fine-mapping from summary statistics
-(`susieR::susie_rss()`) and returns the numbers susieR returns. Use it when many regions have to
-be fine-mapped; for a handful, plain susieR is fine.
+(`susieR::susie_rss()`) and returns the numbers susieR returns (all of them with `--exact`; by
+default with three errors of the original pipeline corrected, see "The two modes"). Use it
+when many regions have to be fine-mapped; for a handful, plain susieR is fine.
 
 ## Get it
 
@@ -20,10 +21,35 @@ Container: `apptainer pull docker://ghcr.io/fast-genetics/susie_fast:latest` (or
 | many regions, summary statistics in a tabix-indexed table, a PLINK reference panel | `susie_fast finemap` |
 | one region: z-scores (or beta and se) and an LD matrix already on disk | `susie_fast fit` |
 | a PLINK panel and a list of variants, and you want the LD matrix | `susie_fast ld` |
+| an R session with `z` and the LD matrix `R` in memory | `susie_fast_rss()` of `r/susie_fast.R` |
 
 Every command prints its options with `--help`. Nothing is read from stdin, nothing is
 interactive, and there is no config file. An option given twice is an error. On/off options
 (`--all-variants`, `--refine`, ...) are on when given alone or with `true`, off with `false`.
+
+## The two modes
+
+| Mode | Flag | What it gives |
+|---|---|---|
+| Improved | none (the default) | susieR's fit, with three errors of the original pipeline corrected |
+| Exact | `--exact` | the output of susieR and the stock R pipeline, bit for bit, errors included |
+
+Use `--exact` to reproduce a published analysis or to compare with susieR. The method of the fit is the
+same in both modes. On the same input numbers, `alpha`, `mu`, PIPs, ELBO, the members of each
+credible set and its purity are identical; the last two corrections change the input numbers
+(by one unit in the last place, or by which variant a row is given to). The corrections, each with its own switch:
+
+| Correction | Switch (default first) | Commands | What the original does |
+|---|---|---|---|
+| Coverage of a credible set | `--own-coverage true\|false` | `fit`, `finemap`, `susie_fast_rss()` | susieR up to 0.14.2 can report another set's coverage for a set kept after an impure one |
+| Which panel variant a row matches | `--allele-match exact\|first` | `finemap` | a join on the unordered allele pair takes the first of two panel variants at one position (an insertion and a deletion) |
+| Reading decimal numbers | `--number-parsing exact\|fread` | `fit` (text inputs), `finemap` | R (`read.table`, `as.numeric`, `data.table::fread`) does not always return the double nearest to the text |
+
+`--exact` is the three right-hand values at once and cannot be combined with a left-hand
+one. When a correction changed a result, the run says so: `fit` on stderr and as
+`coverage_corrected_sets` in `PREFIX.summary.json`, `finemap` in the region's `message`.
+Until version 1.0.0 the default reported susieR's coverage; from 2.0.0 that needs
+`--exact` or `--own-coverage false`.
 
 ## `finemap`: the batch command
 
@@ -109,6 +135,33 @@ susie_fast fit --sumstats region.tsv --ld region.ld.f32 --n 50000 --out results/
 * Exit status 3 means susieR itself would have stopped with an error on this input; the message
   is susieR's and is also in `PREFIX.summary.json`.
 
+## From R: `susie_fast_rss()`
+
+```r
+source("r/susie_fast.R")       # one file, base R only; susieR need not be installed
+fit <- susie_fast_rss(z = z, R = R, n = n, L = 10, coverage = 0.95)
+fit$pip; fit$sets$cs; fit$converged
+```
+
+* Takes the arguments of `susieR::susie_rss()` (`z` or `bhat` and `shat`, `R`, `n`, `var_y`,
+  `prior_weights`, and the model options listed below under their R names, for example
+  `estimate_prior_method = "EM"`, `refine = TRUE`). An argument susie_fast does not have stops
+  the call.
+* Returns a list of class `susie` with `alpha`, `mu`, `mu2`, `lbf_variable`, `V`, `KL`,
+  `lbf`, `elbo`, `sigma2`, `pi`, `pip`, `niter`, `converged`, `null_index`, `XtXr`,
+  `X_column_scale_factors` and `sets` (`cs`, `purity`, `cs_index`, `coverage`). With
+  `exact = TRUE` this is bit for bit what `susie_rss()` returns; by default
+  `sets$coverage` is each set's own (see "The two modes"), everything else is the same.
+  Where susieR stops with an error, the call stops with susieR's message.
+* The binary is taken from the argument `susie_fast`, else the environment variable
+  `SUSIE_FAST_BIN`, else the PATH. `susier_version = "0.12.35"` selects the older release.
+* The matrix is written to `tmpdir` as doubles (8 bytes x p^2: 3.2 GB for 20,000 variants) and
+  removed afterwards. Point `tmpdir` at a local disk with that much room.
+* For more than a few regions do not loop over this function. Write the regions table and run
+  `finemap` once from R, then read its tables:
+  `system2("susie_fast", c("finemap", "--regions", "regions.tsv", "--sumstats", "gwas.tsv.gz", "--bfile", "panel", "--out", "results/run1"))`,
+  `data.table::fread("results/run1.cs.tsv")`.
+
 ## `ld`: the LD matrix alone
 
 ```bash
@@ -131,7 +184,7 @@ The options carry susie_rss()'s names and defaults: `--L 10`, `--coverage 0.95`,
 `--min-abs-corr 0.5`, `--estimate-residual-variance false`, `--estimate-prior-method optim`,
 `--max-iter 100`, `--tol 1e-3`, `--null-weight 0`, `--refine false`, and the rest in
 `susie_fast fit --help`. `--susier-version 0.14.2` (default) or `0.12.35` selects which susieR
-release is reproduced.
+release is reproduced (with `--exact`, bit for bit).
 
 ## Things that go wrong
 
@@ -163,6 +216,90 @@ release is reproduced.
 * Do not sort or subset the variants of `fit` inputs separately for the table and the matrix.
 * Do not expect chromosome X to work.
 * Do not use `--n-purity` below 2 or `--threads 0`; both are refused.
+
+# Improving this repository
+
+## Build and test
+
+```bash
+./build.sh                                   # cargo build --release, copies bin/susie_fast, runs selftest
+cargo test --release -- --test-threads=1     # about two minutes
+```
+
+* `tests/golden.rs` runs the bundled cases (`tests/golden/`, 16 inputs under many settings and
+  both susieR versions) with `--exact` and compares a digest of the output with the stored
+  result of stock susieR (`manifest.tsv`). It needs no R.
+* `tests/pipeline.rs` runs `finemap`, `ld` and the switches of the two modes on `tests/data`.
+* CI (`.github/workflows/ci.yml`) runs the build, `selftest` and both test files on every
+  push and pull request.
+
+## Which file holds what
+
+| File | Holds |
+|---|---|
+| `src/susie.rs` | the fit: `susie_rss()` of susieR, operation for operation, and the credible sets |
+| `src/xtx.rs`, `src/ld80.rs`, `src/simd.rs` | the matrix products in the summation order of R's reference BLAS; R's long-double sums; the vector code |
+| `src/brent.rs`, `src/rmath.rs`, `src/rrng.rs` | R's `optimize()`, its maths helpers, `set.seed()` and `sample()` |
+| `src/panel.rs` | reading a PLINK fileset and the LD matrix of `plink2 --r-unphased` |
+| `src/finemap.rs`, `src/tabix.rs`, `src/io.rs` | the batch command: reading summary statistics, matching to the panel, scheduling, output tables |
+| `src/cli.rs` | options, help texts, `fit`, `ld`, `selftest` |
+| `r/susie_fast.R` | `susie_fast_rss()` for R users |
+| `validation/` | the campaign against stock susieR; `validation/bench/` the benchmarks on public data |
+| `docs/` | `VALIDATION.md`, `BENCHMARKS.md`, `SUSIE_NOTES.md` (errors of the original), `DETAILS.md`, charts in `img/` |
+
+## Rules for a change
+
+* A change to a code path that affects results (anything in the first five rows of the table)
+  comes with the validation rerun: the bundled cases, and the public campaign of
+  [`docs/VALIDATION.md`](docs/VALIDATION.md#reproducing-the-public-part). `--exact` must stay
+  bit-identical to stock susieR with the reference BLAS.
+* The order of floating-point operations is part of the result. Do not reorder sums, replace
+  a division by a multiplication, or link a BLAS.
+* **Adding a correction** (an error of the original that the default mode should fix): give
+  it a named switch with the improved value as default and the original's as the other;
+  make `--exact` select the original's and refuse the combination with the improved value;
+  write to the log or the region's `message` when it changed a result; add a test to
+  `tests/pipeline.rs`; count on the public regions how often it changes a result
+  (`validation/bench/compare_modes.R`); describe it in `docs/SUSIE_NOTES.md` with the
+  original's source line and an example, and in the README's folded section.
+* **Adding a speed-up** that changes no result: show that the bundled cases and the public
+  campaign are still bit-identical. A speed-up that changes a discrete result is not accepted.
+* **Adding a bundled case:** add the region to `validation/synthetic_regions.R`, then run
+  `validation/make_golden.R tests/golden` with stock susieR, once per susieR version; it
+  writes the inputs and the rows of `manifest.tsv`. Commit both. Only synthetic or public data.
+* Benchmarks: `validation/bench/bench_region.sh` (one region, stock against susie_fast) and
+  `bench_regions.sh` (whole runs) write the tables that `summarise_bench.R` and
+  `plot_bench.R` turn into `docs/BENCHMARKS.md` and the charts.
+* Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## What must never be written here
+
+This repository is public, or will be made public with its whole history at once: every
+commit of every branch, commit messages, branch names, release files, container images, CI
+logs, and the text of issues, pull requests and their comments. A session that has worked on
+a cluster or with private data knows things that must not arrive here. Before every commit,
+push, issue, pull request and comment, read what you are about to write and look for:
+
+* **Restricted data and what is derived from it:** genotypes, per-variant statistics, LD
+  matrices, per-locus or per-sample results. Aggregate counts and timings of a private run
+  may be reported, marked as private, if its data access agreement allows it; if you do not
+  know that it does, ask.
+* **What identifies an unpublished analysis:** the names of its cohorts, datasets, traits or
+  studies, its dates, its design, the names of its pipeline stages, its file layout. Write
+  "a private production run", not what it was.
+* **Where the work ran:** the names of clusters, partitions, queues, accounts and projects,
+  host names, user names, home and scratch paths, job logs and job ids.
+* **Credentials:** tokens, keys, passwords, and the contents of environment variables.
+* **Links into private places:** private documents, internal chats, private repositories.
+
+Test data and examples are synthetic or public and downloadable, never a piece of private
+data cut small. Validation scripts that are committed run on public data only; a script
+written for a private run stays out of the repository.
+
+If you are not sure whether something may be said, do not write it: describe it in general
+terms and ask the person who directs the work. If you find that something of this kind is
+already in the repository, in an issue or in a pull request, say so to that person at once,
+without repeating it in a new public text, and do not rewrite history on your own.
 
 ## Where the work is tracked
 

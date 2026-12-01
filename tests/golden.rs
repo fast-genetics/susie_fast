@@ -67,7 +67,7 @@ fn fits_match_stock_susier() {
         let dir = golden.join(case);
         let out = tmp.join(format!("{case}_{version}_{config}"));
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_susie_fast"));
-        cmd.args(["fit", "--ld"]).arg(dir.join("ld.f64")).args(["--ld-format", "f64", "--seed", "1", "--threads", "1", "--susier-version", version, "--out-bin"]).arg(&out);
+        cmd.args(["fit", "--exact", "--ld"]).arg(dir.join("ld.f64")).args(["--ld-format", "f64", "--seed", "1", "--threads", "1", "--susier-version", version, "--out-bin"]).arg(&out);
         for a in flags.split(' ').filter(|a| !a.is_empty()) { cmd.arg(a.replace("{dir}", dir.to_str().unwrap())); }
         let _ = cmd.output().unwrap();
         n += 1;
