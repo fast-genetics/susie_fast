@@ -524,7 +524,7 @@ const SELF_PIPS: &[u8] = include_bytes!("../tests/golden/selftest_pips.f64");
 const SELF_LIBM: &str = include_str!("../tests/golden/libm_fingerprint.txt");
 
 /// Fits the bundled cases with --exact and compares the PIPs with susieR's. Bit for bit where the
-/// maths library is the reference's; elsewhere susieR itself differs in the last digits, so to 1e-4.
+/// maths library is the reference's; elsewhere susieR itself differs in the last digits, so to 1e-6.
 /// Returns (all cases pass, every PIP equal to the last bit).
 fn selftest_cases(same_libm: bool) -> (bool, bool) {
     let dir = std::env::temp_dir().join(format!("susie_fast_selftest_{}", std::process::id()));
