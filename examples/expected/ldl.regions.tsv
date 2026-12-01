@@ -1,2 +1,2 @@
 region_id	chr	start	end	n_sumstats	n_panel	n_used	n_flipped	n	max_abs_z	status	converged	niter	fitted_L	n_cs	seconds_sumstats	seconds_ld	seconds_susie	message
-LDL_SORT1_locus	1	109100000	109500000	5860	1489	1051	0	1226342	89.08414517612131	ok	FALSE	100	10	7	0.0075	0.0089	0.4654	
+LDL_SORT1_locus	1	109100000	109500000	5860	1489	1051	0	1226342	89.08414517612131	ok	FALSE	100	10	7	0.0371	0.0193	0.3210	

@@ -91,9 +91,17 @@ by stock susieR 0.12.35 and 0.14.2 under the 44 configurations below
 ([`configs.R`](../validation/configs.R)). Of each of the 1,408 fits a digest is stored that
 covers the bit pattern of `alpha`, `mu`, `mu2`, `lbf_variable`, `V`, `KL`, `lbf`, the ELBO of
 every iteration, `sigma2`, the PIPs and the credible sets with purity and coverage, or the
-error message where susieR stops. The test suite fits all of them with susie_fast. On a
-machine with the C maths library of the stored results every digest has to agree; elsewhere
-the PIPs are compared to 1e-4 and the number of credible sets has to agree.
+error message where susieR stops. The test suite fits all of them with susie_fast.
+
+The stored results were made in the container of the original
+([`container/original/`](../container/original)) on Linux x86-64 with a current C maths
+library (glibc 2.35, 2.36 and the image of the continuous integration give the same `exp`,
+`log` and `pow`; the fingerprint is in `tests/golden/libm_fingerprint.txt`). The machines of the continuous integration have that
+library, so on every pull request each of the 1,408 digests has to agree: every number of
+every fit, not only the PIPs. The same holds for the tables of the batch command that the
+tests compare. On a machine with another maths library (an older glibc, macOS, Windows)
+stock susieR gives other last digits, and the tests compare PIPs to 1e-6 and the number of
+credible sets.
 
 | Group | Configurations |
 |---|---|
