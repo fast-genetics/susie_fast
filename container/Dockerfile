@@ -3,6 +3,8 @@ FROM rust:1-bookworm AS build
 WORKDIR /src
 COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
 COPY src ./src
+# selftest has four bundled cases compiled in
+COPY tests/golden ./tests/golden
 RUN cargo build --release --locked
 
 FROM debian:bookworm-slim

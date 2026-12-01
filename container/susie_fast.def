@@ -10,6 +10,7 @@ Stage: build
     Cargo.lock /src/Cargo.lock
     rust-toolchain.toml /src/rust-toolchain.toml
     src /src/src
+    tests/golden /src/tests/golden
 
 %post
     cd /src && cargo build --release --locked
