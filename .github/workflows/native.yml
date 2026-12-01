@@ -18,7 +18,7 @@ env:
   TOOL: susie_fast
 jobs:
   macos:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - name: Apple silicon, build and test

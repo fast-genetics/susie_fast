@@ -95,17 +95,42 @@ pub mod soft {
         if !up { return X { neg, e, m: hi }; }
         match hi.checked_add(1) { Some(v) => X { neg, e, m: v }, None => X { neg, e: e + 1, m: 1u64 << 63 } }
     }
+    /// a + b rounded to 64 bits, ties to even. Written with 64-bit words because it is the inner
+    /// operation of every sum: `lost` holds what b loses below the last bit of a when the two are
+    /// aligned, as a fraction of that bit scaled by 2^64.
     fn add(a: X, b: X) -> X {
+        const HALF: u64 = 1u64 << 63;
         if a.m == 0 { return if b.m == 0 { X { neg: a.neg && b.neg, e: 0, m: 0 } } else { b }; }
         if b.m == 0 { return a; }
         let (a, b) = if (a.e, a.m) >= (b.e, b.m) { (a, b) } else { (b, a) };
         let d = (a.e - b.e) as u32;
-        let (big, bm) = ((a.m as u128) << 63, (b.m as u128) << 63);
-        let (small, sticky) = if d >= 128 { (0, true) } else { (bm >> d, d > 0 && bm & ((1u128 << d) - 1) != 0) };
-        let e = a.e - 63;
-        if a.neg == b.neg { return round(a.neg, e, big + small, sticky); }
-        let diff = big - small - sticky as u128;
-        if diff == 0 { ZERO } else { round(a.neg, e, diff, sticky) }
+        if d >= 66 { return a; }                          // b is below a quarter of a's last bit
+        let (small, lost) = match d {
+            0 => (b.m, 0),
+            1..=63 => (b.m >> d, b.m << (64 - d)),
+            64 => (0, b.m),
+            _ => (0, (b.m >> 1) | (b.m & 1)),
+        };
+        let up = |neg: bool, e: i32, m: u64| match m.checked_add(1) { Some(v) => X { neg, e, m: v }, None => X { neg, e: e + 1, m: HALF } };
+        if a.neg == b.neg {
+            let (s, carry) = a.m.overflowing_add(small);
+            if !carry {
+                return if lost > HALF || (lost == HALF && s & 1 == 1) { up(a.neg, a.e, s) } else { X { neg: a.neg, e: a.e, m: s } };
+            }
+            let m = HALF | (s >> 1);                      // one bit more: s's last bit is dropped
+            return if s & 1 == 1 && (lost != 0 || m & 1 == 1) { up(a.neg, a.e + 1, m) } else { X { neg: a.neg, e: a.e + 1, m } };
+        }
+        let diff = a.m - small - (lost != 0) as u64;      // the exact difference is diff + frac / 2^64
+        let mut frac = lost.wrapping_neg();
+        if diff == 0 {
+            if frac == 0 { return ZERO; }
+            let lz = frac.leading_zeros();
+            return X { neg: a.neg, e: a.e - 64 - lz as i32, m: frac << lz };
+        }
+        let lz = diff.leading_zeros();
+        let (mut m, mut e) = (diff, a.e);
+        if lz > 0 { m = (diff << lz) | (frac >> (64 - lz)); frac <<= lz; e -= lz as i32; }
+        if frac > HALF || (frac == HALF && m & 1 == 1) { up(a.neg, e, m) } else { X { neg: a.neg, e, m } }
     }
     fn sub(a: X, b: X) -> X { add(a, X { neg: !b.neg, ..b }) }
     fn mul(a: X, b: X) -> X {
