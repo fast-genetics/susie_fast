@@ -39,17 +39,19 @@ One file, nothing else to install. That is the Linux binary for Intel or AMD pro
 susieR. The other platforms have native binaries on the
 [release page](https://github.com/fast-genetics/susie_fast/releases/latest):
 
-| Platform | File | Results |
+| Platform | File | PIPs against the reference |
 |---|---|---|
 | Linux, Intel or AMD | `susie_fast-x86_64-linux` | the reference |
-| Linux, ARM | `susie_fast-aarch64-linux` | PLATFORM_ARM_LINUX |
-| macOS, Apple silicon (M chips) | `susie_fast-aarch64-macos` | PLATFORM_MAC_ARM |
-| macOS, Intel | `susie_fast-x86_64-macos` | PLATFORM_MAC_INTEL |
-| Windows, Intel or AMD | `susie_fast-x86_64-windows.exe` | PLATFORM_WINDOWS |
+| Linux, ARM | `susie_fast-aarch64-linux` | within 1e-6 (measured: 9e-8) |
+| macOS, Apple silicon (M chips) | `susie_fast-aarch64-macos` | within 1e-6 (measured: 5e-8) |
+| macOS, Intel | `susie_fast-x86_64-macos` | within 1e-6 (measured: 4e-8) |
+| Windows, Intel or AMD | `susie_fast-x86_64-windows.exe` | within 1e-6 (measured: 6e-8) |
 
 Off the reference platform the last digits can differ, because `exp`, `log` and `pow` come
 from the maths library of the operating system; susieR itself differs between these systems
-in the same way. `susie_fast selftest` says what was compared on your machine. On macOS, allow
+in the same way. "Measured" is the largest PIP difference in the 1,408 bundled fits; the
+credible sets were the same in all of them. `susie_fast selftest` says what was compared on
+your machine. On macOS, allow
 the downloaded file to run with `xattr -d com.apple.quarantine susie_fast-aarch64-macos`.
 
 Container (Apptainer / Singularity), the Linux binary with tabix:
