@@ -545,7 +545,7 @@ fn selftest_cases(same_libm: bool) -> (bool, bool) {
             if fit(&argv) != 0 { return Some((false, false)); }
             let got: Vec<f64> = std::fs::read(out.join("pip.f64")).ok()?.chunks_exact(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect();
             let bits = got.len() == p && got.iter().zip(&want).all(|(a, b)| a.to_bits() == b.to_bits());
-            let near = got.len() == p && got.iter().zip(&want).all(|(a, b)| (a - b).abs() <= 1e-4);
+            let near = got.len() == p && got.iter().zip(&want).all(|(a, b)| (a - b).abs() <= 1e-6);
             Some((if same_libm { bits } else { near }, bits))
         })().unwrap_or((false, false));
         all_bits &= bits;
@@ -576,7 +576,7 @@ pub fn selftest(argv: &[String]) -> i32 {
     let same_libm = fp.iter().map(|l| l.as_str()).eq(SELF_LIBM.lines());
     let (ok_cases, bits) = selftest_cases(same_libm);
     println!("bundled cases against stock susieR 0.14.2 ({} fits, {}): {}", SELF_CASES.len(),
-             if bits { "every PIP bit for bit" } else if same_libm { "every PIP must be equal bit for bit" } else { "PIPs to 1e-4, the maths library of this machine is not the reference's" },
+             if bits { "every PIP bit for bit" } else if same_libm { "every PIP must be equal bit for bit" } else { "PIPs to 1e-6, the maths library of this machine is not the reference's" },
              if ok_cases { "ok" } else { "MISMATCH" });
     if ok_rng && ok_sum && ok_mean && ok_cases { 0 } else { 1 }
 }
