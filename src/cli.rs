@@ -561,6 +561,7 @@ pub fn selftest(argv: &[String]) -> i32 {
     if argv.iter().any(|a| a == "--help" || a == "-h") { print!("{HELP}"); return 0; }
     if !argv.is_empty() { eprint!("{HELP}"); return 2; }
     println!("CPU code path: {}", crate::simd::describe());
+    println!("long-double sums by: {}", crate::ld80::describe());
     for (name, h) in libm_fingerprint() { println!("libm {name}: {h:016x}"); }
     let mut rng = RRng::set_seed(1);
     let s: Vec<String> = rng.sample_int(1000, 10).iter().map(|x| (x + 1).to_string()).collect();

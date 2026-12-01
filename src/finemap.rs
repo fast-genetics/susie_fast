@@ -199,8 +199,29 @@ fn early(r: &Region, n_ss: Option<usize>, n_panel: Option<usize>, status: &str, 
                               t[0], t[1], t[2], msg.replace(['\n', '\t'], " ")), ..Default::default() }
 }
 
+/// Memory this process may use. macOS: the memory of the machine.
+#[cfg(target_os = "macos")]
+fn memory_limit() -> Option<u64> {
+    extern "C" { fn sysctlbyname(name: *const std::ffi::c_char, oldp: *mut std::ffi::c_void, oldlenp: *mut usize, newp: *mut std::ffi::c_void, newlen: usize) -> std::ffi::c_int; }
+    let (mut v, mut len) = (0u64, std::mem::size_of::<u64>());
+    let rc = unsafe { sysctlbyname(c"hw.memsize".as_ptr(), &mut v as *mut u64 as *mut std::ffi::c_void, &mut len, std::ptr::null_mut(), 0) };
+    if rc == 0 && v > 0 { Some(v) } else { None }
+}
+
+/// Memory this process may use. Windows: the physical memory that is free now.
+#[cfg(windows)]
+fn memory_limit() -> Option<u64> {
+    #[repr(C)]
+    struct MemoryStatusEx { length: u32, memory_load: u32, total_phys: u64, avail_phys: u64, total_page_file: u64, avail_page_file: u64, total_virtual: u64, avail_virtual: u64, avail_extended_virtual: u64 }
+    #[link(name = "kernel32")]
+    extern "system" { fn GlobalMemoryStatusEx(buffer: *mut MemoryStatusEx) -> i32; }
+    let mut m = MemoryStatusEx { length: std::mem::size_of::<MemoryStatusEx>() as u32, memory_load: 0, total_phys: 0, avail_phys: 0, total_page_file: 0, avail_page_file: 0, total_virtual: 0, avail_virtual: 0, avail_extended_virtual: 0 };
+    if unsafe { GlobalMemoryStatusEx(&mut m) } != 0 && m.avail_phys > 0 { Some(m.avail_phys) } else { None }
+}
+
 /// Memory this process may use: the smaller of the machine's available memory and the limit of
 /// the control group it runs in (the allocation of a batch job). None if neither can be read.
+#[cfg(not(any(target_os = "macos", windows)))]
 fn memory_limit() -> Option<u64> {
     let read = |p: &str| std::fs::read_to_string(p).ok();
     let mut found: Vec<u64> = Vec::new();

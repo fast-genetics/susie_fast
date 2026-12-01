@@ -1,14 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Part of susie_fast (https://github.com/fast-genetics/susie_fast). See LICENSE and THIRD_PARTY.md.
-//! Hot inner loops, compiled three times (AVX-512, AVX2, plain x86-64) and chosen at run time,
-//! so one binary runs on any x86-64 machine and uses what the CPU offers. The arithmetic is the
-//! same in every version: Rust never fuses a multiply and an add on its own, and vectorising an
-//! elementwise loop does not change a single rounding.
+//! Hot inner loops. On x86-64 they are compiled three times (AVX-512, AVX2, plain) and chosen at
+//! run time, so one binary runs on any x86-64 machine and uses what the CPU offers. On every
+//! other architecture there is one version, which the compiler vectorises with what the target
+//! always has (NEON on arm64). The arithmetic is the same in every version: Rust never fuses a
+//! multiply and an add on its own, and vectorising an elementwise loop does not change a single
+//! rounding.
+#[cfg(target_arch = "x86_64")]
 use std::sync::atomic::{AtomicU8, Ordering};
 
+#[cfg(target_arch = "x86_64")]
 static LEVEL: AtomicU8 = AtomicU8::new(0);
 
 /// 3 = AVX-512 (F, BW, DQ, VL), 2 = AVX2 + FMA, 1 = baseline. SUSIE_FAST_SIMD=1|2|3 caps it.
+/// Always 1 off x86-64.
+#[cfg(not(target_arch = "x86_64"))]
+pub fn level() -> u8 { 1 }
+#[cfg(target_arch = "x86_64")]
 pub fn level() -> u8 {
     let l = LEVEL.load(Ordering::Relaxed);
     if l != 0 { return l; }
@@ -20,8 +28,20 @@ pub fn level() -> u8 {
     l
 }
 
+#[cfg(target_arch = "x86_64")]
 pub fn has_vpopcnt() -> bool { level() == 3 && is_x86_feature_detected!("avx512vpopcntdq") }
+#[cfg(not(target_arch = "x86_64"))]
+pub fn has_vpopcnt() -> bool { false }
 
+#[cfg(not(target_arch = "x86_64"))]
+macro_rules! dispatch {
+    ($(#[$m:meta])* $name:ident, $body:ident, ($($arg:ident : $ty:ty),*) $(-> $ret:ty)?) => {
+        $(#[$m])*
+        #[inline]
+        pub fn $name($($arg: $ty),*) $(-> $ret)? { $body($($arg),*) }
+    };
+}
+#[cfg(target_arch = "x86_64")]
 macro_rules! dispatch {
     ($(#[$m:meta])* $name:ident, $body:ident, ($($arg:ident : $ty:ty),*) $(-> $ret:ty)?) => {
         $(#[$m])*
@@ -131,8 +151,10 @@ fn dot_body(het_a: &[u64], hom_a: &[u64], het_b: &[u64], hom_b: &[u64]) -> i64 {
     (c1 + 2 * c2 + 4 * c4) as i64
 }
 unsafe fn dot_plain(a: &[u64], b: &[u64], c: &[u64], d: &[u64]) -> i64 { dot_body(a, b, c, d) }
+#[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2,popcnt,bmi2")]
 unsafe fn dot_avx2(a: &[u64], b: &[u64], c: &[u64], d: &[u64]) -> i64 { dot_body(a, b, c, d) }
+#[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx512f,avx512vpopcntdq")]
 unsafe fn dot_avx512(het_a: &[u64], hom_a: &[u64], het_b: &[u64], hom_b: &[u64]) -> i64 {
     use std::arch::x86_64::*;
@@ -150,10 +172,13 @@ unsafe fn dot_avx512(het_a: &[u64], hom_a: &[u64], het_b: &[u64], hom_b: &[u64])
 }
 
 /// The dot kernel for this CPU. Plane lengths are multiples of 8 words.
+#[cfg(target_arch = "x86_64")]
 pub fn dot_fn() -> DotFn {
     if has_vpopcnt() { dot_avx512 } else if level() >= 2 { dot_avx2 } else { dot_plain }
 }
+#[cfg(not(target_arch = "x86_64"))]
+pub fn dot_fn() -> DotFn { dot_plain }
 
 pub fn describe() -> &'static str {
-    match (level(), has_vpopcnt()) { (3, true) => "AVX-512 with VPOPCNTDQ", (3, false) => "AVX-512", (2, _) => "AVX2", _ => "baseline x86-64" }
+    match (level(), has_vpopcnt()) { (3, true) => "AVX-512 with VPOPCNTDQ", (3, false) => "AVX-512", (2, _) => "AVX2", _ => if cfg!(target_arch = "x86_64") { "baseline x86-64" } else if cfg!(target_arch = "aarch64") { "arm64 (NEON)" } else { "portable" } }
 }

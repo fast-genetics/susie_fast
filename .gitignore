@@ -3,3 +3,4 @@ target/
 *.o
 .Rhistory
 examples/out/
+/dist/

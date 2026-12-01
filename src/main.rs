@@ -13,6 +13,7 @@ mod finemap;
 mod io;
 mod ld80;
 mod panel;
+mod pread;
 mod rmath;
 mod rrng;
 mod simd;
