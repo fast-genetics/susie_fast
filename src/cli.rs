@@ -524,7 +524,7 @@ const SELF_PIPS: &[u8] = include_bytes!("../tests/golden/selftest_pips.f64");
 const SELF_LIBM: &str = include_str!("../tests/golden/libm_fingerprint.txt");
 
 /// Fits the bundled cases with --exact and compares the PIPs with susieR's. Bit for bit where the
-/// maths library is the reference's; elsewhere susieR itself differs in the last digits, so to 1e-4.
+/// maths library is the reference's; elsewhere susieR itself differs in the last digits, so to 1e-6.
 /// Returns (all cases pass, every PIP equal to the last bit).
 fn selftest_cases(same_libm: bool) -> (bool, bool) {
     let dir = std::env::temp_dir().join(format!("susie_fast_selftest_{}", std::process::id()));
@@ -545,7 +545,7 @@ fn selftest_cases(same_libm: bool) -> (bool, bool) {
             if fit(&argv) != 0 { return Some((false, false)); }
             let got: Vec<f64> = std::fs::read(out.join("pip.f64")).ok()?.chunks_exact(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect();
             let bits = got.len() == p && got.iter().zip(&want).all(|(a, b)| a.to_bits() == b.to_bits());
-            let near = got.len() == p && got.iter().zip(&want).all(|(a, b)| (a - b).abs() <= 1e-4);
+            let near = got.len() == p && got.iter().zip(&want).all(|(a, b)| (a - b).abs() <= 1e-6);
             Some((if same_libm { bits } else { near }, bits))
         })().unwrap_or((false, false));
         all_bits &= bits;
@@ -561,6 +561,7 @@ pub fn selftest(argv: &[String]) -> i32 {
     if argv.iter().any(|a| a == "--help" || a == "-h") { print!("{HELP}"); return 0; }
     if !argv.is_empty() { eprint!("{HELP}"); return 2; }
     println!("CPU code path: {}", crate::simd::describe());
+    println!("long-double sums by: {}", crate::ld80::describe());
     for (name, h) in libm_fingerprint() { println!("libm {name}: {h:016x}"); }
     let mut rng = RRng::set_seed(1);
     let s: Vec<String> = rng.sample_int(1000, 10).iter().map(|x| (x + 1).to_string()).collect();
@@ -575,7 +576,7 @@ pub fn selftest(argv: &[String]) -> i32 {
     let same_libm = fp.iter().map(|l| l.as_str()).eq(SELF_LIBM.lines());
     let (ok_cases, bits) = selftest_cases(same_libm);
     println!("bundled cases against stock susieR 0.14.2 ({} fits, {}): {}", SELF_CASES.len(),
-             if bits { "every PIP bit for bit" } else if same_libm { "every PIP must be equal bit for bit" } else { "PIPs to 1e-4, the maths library of this machine is not the reference's" },
+             if bits { "every PIP bit for bit" } else if same_libm { "every PIP must be equal bit for bit" } else { "PIPs to 1e-6, the maths library of this machine is not the reference's" },
              if ok_cases { "ok" } else { "MISMATCH" });
     if ok_rng && ok_sum && ok_mean && ok_cases { 0 } else { 1 }
 }

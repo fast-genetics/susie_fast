@@ -57,7 +57,7 @@ fn fits_match_stock_susier() {
     let reference = std::fs::read_to_string(golden.join("libm_fingerprint.txt")).unwrap();
     let exact = here == reference.lines().collect::<Vec<_>>();
     eprintln!("maths library {} the reference: comparing {}", if exact { "matches" } else { "differs from" },
-              if exact { "every number of every fit" } else { "PIPs to 1e-4 and the number of credible sets" });
+              if exact { "every number of every fit" } else { "PIPs to 1e-6 and the number of credible sets" });
     let mut pips: std::collections::HashMap<String, (Vec<f64>, usize)> = std::collections::HashMap::new();
     let (mut n, mut bad, mut worst) = (0, Vec::new(), 0.0f64);
     for line in manifest.lines().skip(1) {
@@ -78,7 +78,7 @@ fn fits_match_stock_susier() {
             let got = read_f64(&out.join("pip.f64"));
             let d = got.iter().zip(want_pip).map(|(a, b)| (a - b).abs()).fold(0.0f64, f64::max);
             worst = worst.max(d);
-            got.len() == n_pip && d <= 1e-4 && read_f64(&out.join("meta.f64"))[6] as i64 == f[6].parse::<i64>().unwrap()
+            got.len() == n_pip && d <= 1e-6 && read_f64(&out.join("meta.f64"))[6] as i64 == f[6].parse::<i64>().unwrap()
         };
         if !ok { bad.push(format!("{case} susieR {version} {config}")); }
         let _ = std::fs::remove_dir_all(&out);

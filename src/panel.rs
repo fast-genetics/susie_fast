@@ -19,7 +19,7 @@
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::fs::File;
-use std::os::unix::fs::FileExt;
+use crate::pread::ReadAt;
 
 pub struct PanelVar { pub idx: u64, pub pos: u32, pub id: String, pub a1: String, pub a2: String }
 

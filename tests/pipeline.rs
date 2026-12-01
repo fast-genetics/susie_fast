@@ -112,7 +112,7 @@ fn example_gives_the_expected_tables() {
     assert!(String::from_utf8_lossy(&st.stderr).contains("memory budget 0.0 GB"));
     assert_eq!(std::fs::read(out.join("gtex_liver_small.cs.tsv")).unwrap(), std::fs::read(out.join("gtex_liver.cs.tsv")).unwrap(), "credible sets under a tiny memory budget");
     // one fileset per chromosome ("{chr}" in the prefix) gives the same files as the single fileset
-    for e in ["bed", "bim", "fam"] { std::os::unix::fs::symlink(ex.join(format!("data/kg38_eur_sort1.{e}")), out.join(format!("panel_chr1.{e}"))).unwrap(); }
+    for e in ["bed", "bim", "fam"] { std::fs::copy(ex.join(format!("data/kg38_eur_sort1.{e}")), out.join(format!("panel_chr1.{e}"))).unwrap(); }
     let st = bin().current_dir(&ex).args(["finemap", "--regions", "data/regions_gtex.tsv", "--sumstats", "data/gtex_liver_sort1.tsv.gz", "--bfile"])
         .arg(out.join("panel_chr{chr}")).args(["--chr-col", "chromosome", "--pos-col", "position", "--ref-col", "ref", "--alt-col", "alt",
         "--n-col", "an", "--n-scale", "0.5", "--phenotype-col", "molecular_trait_id", "--id-col", "rsid", "--threads", "2", "--out"])
