@@ -1,6 +1,6 @@
 region_id	chr	start	end	phenotype	n_sumstats	n_panel	n_used	n_flipped	n	max_abs_z	status	converged	niter	fitted_L	n_cs	seconds_sumstats	seconds_ld	seconds_susie	message
 chrX	X	1	100	geneA	NA	NA	NA	NA	NA	NA	not_autosomal	NA	NA	NA	NA	0.0000	0.0000	0.0000	only chromosomes 1-22 are supported
-A	1	0	200	geneA	159	160	154	57	5000	6.652261890263895	ok	TRUE	56	10	6	0.0004	0.0002	0.0298	
-B	1	0	200	geneB	159	160	154	57	800	6.672342264477097	ok	TRUE	3	10	1	0.0002	0.0002	0.0019	
-A_part	1	30	130	geneA	101	101	96	37	5000	6.652261890263895	ok	TRUE	54	10	6	0.0001	0.0001	0.0178	
-empty	1	1000	2000	geneA	0	NA	NA	NA	NA	NA	too_few_sumstats	NA	NA	NA	NA	0.0003	0.0000	0.0000	
+A	1	0	200	geneA	159	160	154	57	5000	6.652261890263895	ok	TRUE	56	10	6	0.0246	0.0003	0.0240	
+B	1	0	200	geneB	159	160	154	57	800	6.672342264477097	ok	TRUE	3	10	1	0.0047	0.0003	0.0017	
+A_part	1	30	130	geneA	101	101	96	37	5000	6.652261890263895	ok	TRUE	54	10	6	0.0058	0.0002	0.0142	
+empty	1	1000	2000	geneA	0	NA	NA	NA	NA	NA	too_few_sumstats	NA	NA	NA	NA	0.0331	0.0000	0.0000	

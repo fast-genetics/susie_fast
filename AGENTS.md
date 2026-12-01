@@ -272,8 +272,12 @@ cargo test --release -- --test-threads=1     # about two minutes
 * **Adding a speed-up** that changes no result: show that the bundled cases and the public
   campaign are still bit-identical. A speed-up that changes a discrete result is not accepted.
 * **Adding a bundled case:** add the region to `validation/synthetic_regions.R`, then run
-  `validation/make_golden.R tests/golden` with stock susieR, once per susieR version; it
-  writes the inputs and the rows of `manifest.tsv`. Commit both. Only synthetic or public data.
+  `validation/make_golden.R tests/golden` with stock susieR, once per susieR version
+  (`SUSIER_LIB=/opt/susieR_0.12.35` for the older one), inside the container of
+  `container/original/` on a Linux x86-64 machine whose `susie_fast selftest` prints the
+  fingerprint of `tests/golden/libm_fingerprint.txt`. It writes the inputs and the rows of
+  `manifest.tsv`. Commit both, and cut `tests/golden/selftest_pips.f64` again if a case of
+  `selftest` changed. Only synthetic or public data.
 * Benchmarks: `validation/bench/bench_region.sh` (one region, stock against susie_fast) and
   `bench_regions.sh` (whole runs) write the tables that `summarise_bench.R` and
   `plot_bench.R` turn into `docs/BENCHMARKS.md` and the charts.
