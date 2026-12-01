@@ -140,16 +140,16 @@ Linux on x86-64 is the reference platform, and everything above was measured the
 binaries for the other platforms are built and tested on machines of their kind
 ([`native.yml`](../.github/workflows/native.yml)): the 1,408 bundled fits, the LD matrix
 against plink2's file and the batch command on the example data. The LD matrix and the
-tables of the batch example are byte-identical on all of them. The fits are compared with the
-stored susieR results with a tolerance of 1e-6 on the PIPs and the same number of credible
-sets.
+tables of the batch example are byte-identical on all of them. Where the maths library is the reference's the fits
+must equal the stored susieR results in every number; elsewhere the PIPs are compared with a
+tolerance of 1e-6 and the number of credible sets must be the same.
 
 | Platform | Largest PIP difference in the 1,408 fits | Long-double sums |
 |---|---:|---|
-| Linux arm64 | 8.8e-8 | in software |
-| macOS, Apple silicon | 4.5e-8 | in software |
+| Linux arm64 | 0: every number of every fit identical | in software |
+| macOS, Apple silicon | 4.3e-8 | in software |
 | macOS, Intel (run under Rosetta) | 4.4e-8 | x87 |
-| Windows x86-64 | 6.4e-8 | in software |
+| Windows x86-64 | 2.8e-8 | in software |
 
 R sums in `long double`, which has 80 bits on x86-64. susie_fast does these sums with the x87
 unit where it can and otherwise with the same arithmetic written in integers
