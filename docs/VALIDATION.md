@@ -126,6 +126,29 @@ between susie_fast and an R session elsewhere is the difference between two R se
 
 `susie_fast selftest` prints a fingerprint of the maths library and fits four bundled cases.
 
+### Other platforms
+
+Linux on x86-64 is the reference platform, and everything above was measured there. The
+binaries for the other platforms are built and tested on machines of their kind
+([`native.yml`](../.github/workflows/native.yml)): the 1,408 bundled fits, the LD matrix
+against plink2's file and the batch command on the example data. The LD matrix and the
+tables of the batch example are byte-identical on all of them. The fits are compared with the
+stored susieR results with a tolerance of 1e-6 on the PIPs and the same number of credible
+sets.
+
+| Platform | Largest PIP difference in the 1,408 fits | Long-double sums |
+|---|---:|---|
+| Linux arm64 | 8.8e-8 | in software |
+| macOS, Apple silicon | 4.5e-8 | in software |
+| macOS, Intel (run under Rosetta) | 4.4e-8 | x87 |
+| Windows x86-64 | 6.4e-8 | in software |
+
+R sums in `long double`, which has 80 bits on x86-64. susie_fast does these sums with the x87
+unit where it can and otherwise with the same arithmetic written in integers
+(`src/ld80.rs`); the two are tested against each other on random input and gave the same
+output files on 300 real regions. What remains different between platforms is `exp`, `log`
+and `pow` of the system's maths library. No comparison with R on these platforms was made.
+
 ## The coverage column of susieR
 
 One behaviour of susieR is a defect, and susie_fast corrects it by default (`--exact` or
