@@ -209,10 +209,14 @@ release is reproduced (with `--exact`, bit for bit).
 * **Results differ in the 8th digit from an R session.** R built against OpenBLAS or MKL gives
   slightly different last digits than R's own reference BLAS; susie_fast matches the reference
   BLAS exactly. See the README.
+* **Reproducing an existing R pipeline to the last bit.** Add `--exact`. It turns the three
+  corrections of the default mode off: the coverage of a credible set, the allele match and
+  the number parsing (see "The two modes").
 
 ## Do not
 
 * Do not pass a VCF or PGEN panel; convert it with `plink2 --make-bed` first.
+* Do not expect individual-level `susie()`; only `susie_rss()` is reproduced.
 * Do not sort or subset the variants of `fit` inputs separately for the table and the matrix.
 * Do not expect chromosome X to work.
 * Do not use `--n-purity` below 2 or `--threads 0`; both are refused.
