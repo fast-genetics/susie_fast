@@ -60,8 +60,7 @@ Containers. Docker: `docker run --rm ghcr.io/fast-genetics/susie_fast:latest --h
 Apptainer / Singularity: `susie_fast-X.Y.Z-x86_64.sif` on the release page, built from
 source with tabix inside; `apptainer run susie_fast-X.Y.Z-x86_64.sif --help`. The
 installation of the original that everything here is compared with (R, susieR 0.14.2,
-plink2, tabix) is a container too:
-[release `original-susieR-0.14.2`](https://github.com/fast-genetics/susie_fast/releases/tag/original-susieR-0.14.2).
+plink2, tabix) is built by the recipe in [`container/original/`](container/original).
 From source: `./build.sh` (needs a Rust toolchain).
 
 ## Quick start

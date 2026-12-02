@@ -305,7 +305,9 @@ cargo test --release -- --test-threads=1     # about two minutes
   checkout of the tag, and attach it:
   `apptainer build susie_fast-X.Y.Z-x86_64.sif container/susie_fast.def`,
   `apptainer run susie_fast-X.Y.Z-x86_64.sif selftest`, `sha256sum`, `gh release upload`.
-  The container of the original is the release `original-susieR-0.14.2`.
+  The container of the original is published as its recipe only (`container/original/`):
+  it holds R, plink2 and some hundred conda packages under many licences, so the image is
+  not put into a release unless the maintainers decide so.
 * Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## What must never be written here
