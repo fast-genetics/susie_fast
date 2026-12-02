@@ -60,3 +60,19 @@ byte.
 
 `src/tabix.rs` reads the BGZF and `.tbi` formats as specified in the SAM/tabix
 specifications of the GA4GH (https://samtools.github.io/hts-specs/).
+
+## The GNU C Library (glibc)
+
+`src/gmath.rs` reimplements, operation for operation, `exp`, `log` and `pow` of glibc 2.39
+(`sysdeps/ieee754/dbl-64/e_exp.c`, `e_log.c`, `e_pow.c`) and contains the tables of
+`e_exp_data.c`, `e_log_data.c` and `e_pow_log_data.c`. These files are
+
+    Copyright (C) 2018-2024 Free Software Foundation, Inc.
+
+and part of the GNU C Library, distributed under the GNU Lesser General Public License,
+version 2.1 or later (https://www.gnu.org/licenses/). Section 3 of that licence allows a
+copy to be placed under the GNU General Public License, version 2 or later, which is what
+is done here: `src/gmath.rs` is under the GPL, version 3 or later, like the rest of
+susie_fast. The routines were written by Szabolcs Nagy and are also published in ARM's
+optimized-routines (https://github.com/ARM-software/optimized-routines) under the MIT
+licence.

@@ -1,6 +1,6 @@
 libm exp: 957a2750ed89d55c
 libm exp_small: f989f3d2a91ef878
-libm log: dc4d8467d79f88e3
+libm log: b0c1bef0406916b3
 libm log_near_1: 521d6ad4b4d4e957
 libm pow_minus_1: 1bcf1bf2f6eb59a1
 libm fma: 5f748f946b07f2bd
