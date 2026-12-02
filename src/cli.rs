@@ -486,11 +486,11 @@ pub fn window(argv: &[String]) -> i32 {
     match run() { Ok(()) => 0, Err(e) => { eprintln!("susie_fast window: {e}"); 2 } }
 }
 
-extern "C" { fn pow(x: f64, y: f64) -> f64; fn fma(x: f64, y: f64, z: f64) -> f64; }
+extern "C" { fn fma(x: f64, y: f64, z: f64) -> f64; }
 
-/// A fingerprint of this machine's maths library on fixed inputs. R takes exp, log and pow from
-/// the same library, so two machines with different fingerprints can give different last digits
-/// in susieR itself, and susie_fast follows the machine it runs on.
+/// A fingerprint, on fixed inputs, of the floating-point functions the fit uses. exp, log and
+/// pow are the program's own (src/gmath.rs, the bits of the reference platform's maths library),
+/// so the fingerprint is the same on every platform; a difference means a broken build.
 pub fn libm_fingerprint() -> Vec<(&'static str, u64)> {
     let mut state = 0x243f_6a88_85a3_08d3u64;
     let mut next = move || { state ^= state << 13; state ^= state >> 7; state ^= state << 17; (state >> 11) as f64 / (1u64 << 53) as f64 };
@@ -502,11 +502,11 @@ pub fn libm_fingerprint() -> Vec<(&'static str, u64)> {
         h
     };
     vec![
-        ("exp", fold(&|u| (-745.0 * u).exp())),
-        ("exp_small", fold(&|u| (-30.0 + 45.0 * u).exp())),
-        ("log", fold(&|u| (1e-300f64.powf(u) * (1.0 + u)).ln())),
-        ("log_near_1", fold(&|u| (0.5 + u).ln())),
-        ("pow_minus_1", fold(&|u| unsafe { pow(1e-6 + 1e6 * u * u, std::hint::black_box(-1.0)) })),
+        ("exp", fold(&|u| crate::gmath::exp(-745.0 * u))),
+        ("exp_small", fold(&|u| crate::gmath::exp(-30.0 + 45.0 * u))),
+        ("log", fold(&|u| crate::gmath::ln(crate::gmath::exp(-690.0 * u) * (1.0 + u)))),
+        ("log_near_1", fold(&|u| crate::gmath::ln(0.5 + u))),
+        ("pow_minus_1", fold(&|u| crate::gmath::pow_m1(1e-6 + 1e6 * u * u))),
         ("fma", fold(&|u| unsafe { fma(u, 1.0 + u, -u * (1.0 + u)) })),
         ("sqrt", fold(&|u| (1e-12 + 1e12 * u).sqrt())),
     ]
@@ -523,18 +523,16 @@ const SELF_CASES: [(&str, &[u8], &[u8], &[&str]); 4] = [
 const SELF_PIPS: &[u8] = include_bytes!("../tests/golden/selftest_pips.f64");
 const SELF_LIBM: &str = include_str!("../tests/golden/libm_fingerprint.txt");
 
-/// Fits the bundled cases with --exact and compares the PIPs with susieR's. Bit for bit where the
-/// maths library is the reference's; elsewhere susieR itself differs in the last digits, so to 1e-6.
-/// Returns (all cases pass, every PIP equal to the last bit).
-fn selftest_cases(same_libm: bool) -> (bool, bool) {
+/// Fits the bundled cases with --exact and compares the PIPs with susieR's, bit for bit.
+fn selftest_cases() -> bool {
     let dir = std::env::temp_dir().join(format!("susie_fast_selftest_{}", std::process::id()));
-    let (mut off, mut all_ok, mut all_bits) = (0usize, true, true);
+    let (mut off, mut all_ok) = (0usize, true);
     for (name, z, ld, flags) in SELF_CASES {
         let p = z.len() / 8;
         let want: Vec<f64> = SELF_PIPS[8 * off..8 * (off + p)].chunks_exact(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect();
         off += p;
         let out = dir.join("out");
-        let (ok, bits) = (|| -> Option<(bool, bool)> {
+        let ok = (|| -> Option<bool> {
             std::fs::create_dir_all(&dir).ok()?;
             std::fs::write(dir.join("z.f64"), z).ok()?;
             std::fs::write(dir.join("ld.f64"), ld).ok()?;
@@ -542,22 +540,19 @@ fn selftest_cases(same_libm: bool) -> (bool, bool) {
             let mut argv: Vec<String> = ["--exact", "--ld-format", "f64", "--seed", "1", "--threads", "1"].iter().map(|v| v.to_string()).collect();
             argv.extend(["--ld".to_string(), s(&dir.join("ld.f64"))?, "--z-bin".to_string(), s(&dir.join("z.f64"))?, "--out-bin".to_string(), s(&out)?]);
             argv.extend(flags.iter().map(|v| v.to_string()));
-            if fit(&argv) != 0 { return Some((false, false)); }
+            if fit(&argv) != 0 { return Some(false); }
             let got: Vec<f64> = std::fs::read(out.join("pip.f64")).ok()?.chunks_exact(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect();
-            let bits = got.len() == p && got.iter().zip(&want).all(|(a, b)| a.to_bits() == b.to_bits());
-            let near = got.len() == p && got.iter().zip(&want).all(|(a, b)| (a - b).abs() <= 1e-6);
-            Some((if same_libm { bits } else { near }, bits))
-        })().unwrap_or((false, false));
-        all_bits &= bits;
+            Some(got.len() == p && got.iter().zip(&want).all(|(a, b)| a.to_bits() == b.to_bits()))
+        })().unwrap_or(false);
         if !ok { println!("bundled case {name}: MISMATCH"); all_ok = false; }
         let _ = std::fs::remove_dir_all(&out);
     }
     let _ = std::fs::remove_dir_all(&dir);
-    (all_ok, all_bits)
+    all_ok
 }
 
 pub fn selftest(argv: &[String]) -> i32 {
-    const HELP: &str = "susie_fast selftest\n\nChecks the pieces of R arithmetic this program reimplements (random numbers, long-double sums),\nfits four bundled cases and compares them with the stored results of stock susieR, and prints\na fingerprint of the machine's maths library. No options. Exit status 0 if all is well.\n";
+    const HELP: &str = "susie_fast selftest\n\nChecks the pieces of R arithmetic this program reimplements (random numbers, long-double sums),\nchecks that exp, log and pow give the bits of the reference platform, and fits four bundled\ncases, which must give the stored PIPs of stock susieR bit for bit. No options. Exit status 0 if all is well.\n";
     if argv.iter().any(|a| a == "--help" || a == "-h") { print!("{HELP}"); return 0; }
     if !argv.is_empty() { eprint!("{HELP}"); return 2; }
     println!("CPU code path: {}", crate::simd::describe());
@@ -574,9 +569,8 @@ pub fn selftest(argv: &[String]) -> i32 {
     println!("long-double sums: {}", if ok_sum && ok_mean { "ok" } else { "MISMATCH" });
     let fp: Vec<String> = libm_fingerprint().iter().map(|(name, h)| format!("libm {name}: {h:016x}")).collect();
     let same_libm = fp.iter().map(|l| l.as_str()).eq(SELF_LIBM.lines());
-    let (ok_cases, bits) = selftest_cases(same_libm);
-    println!("bundled cases against stock susieR 0.14.2 ({} fits, {}): {}", SELF_CASES.len(),
-             if bits { "every PIP bit for bit" } else if same_libm { "every PIP must be equal bit for bit" } else { "PIPs to 1e-6, the maths library of this machine is not the reference's" },
-             if ok_cases { "ok" } else { "MISMATCH" });
-    if ok_rng && ok_sum && ok_mean && ok_cases { 0 } else { 1 }
+    println!("exp, log, pow, fma and sqrt, the bits of the reference platform: {}", if same_libm { "ok" } else { "MISMATCH" });
+    let ok_cases = selftest_cases();
+    println!("bundled cases against stock susieR 0.14.2 ({} fits, every PIP bit for bit): {}", SELF_CASES.len(), if ok_cases { "ok" } else { "MISMATCH" });
+    if ok_rng && ok_sum && ok_mean && same_libm && ok_cases { 0 } else { 1 }
 }

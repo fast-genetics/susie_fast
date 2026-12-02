@@ -1,6 +1,6 @@
 <h1 align="center">susie_fast</h1>
 
-<p align="center"><b>SuSiE fine-mapping from summary statistics.<br>The numbers of <code>susieR::susie_rss()</code>, bit for bit, in 24× less time.</b></p>
+<p align="center"><b>SuSiE fine-mapping from summary statistics.<br>The numbers of <code>susieR::susie_rss()</code>, bit for bit, in 24× less CPU time.</b></p>
 
 <p align="center">
   <a href="https://github.com/fast-genetics/susie_fast/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/fast-genetics/susie_fast?color=2a78d6"></a>
@@ -9,9 +9,9 @@
   <a href="docs/VALIDATION.md"><img alt="validated" src="https://img.shields.io/badge/validated-2%2C460%20regions%20identical-1baf7a"></a>
 </p>
 
-| 24× | 14× | 4.5× | 0 of 2,460 | 1 file |
+| 24× | 15× | 4.5× | 0 of 2,460 | 1 file |
 |:---:|:---:|:---:|:---:|:---:|
-| less time than `susie_rss()` for the model fit | less time than a typical pipeline, summary statistics to credible sets | less memory (800 GWAS loci: 3.3 GB instead of 15 GB) | regions differ from susieR 0.14.2 | no dependencies; Linux, macOS, Windows |
+| less CPU time than `susie_rss()` for the model fit | less CPU time than a typical pipeline, summary statistics to credible sets | less memory (800 GWAS loci: 3.3 GB instead of 15 GB) | regions differ from susieR 0.14.2 | no dependencies; Linux, macOS, Windows |
 
 susie_fast is a rewrite of susieR's summary-statistics fit in Rust, together with the work
 around it: reading the summary statistics, matching them to a reference panel and computing
@@ -22,10 +22,10 @@ For a handful of regions, use susieR. This tool is for thousands and more.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/speedup-dark.svg">
-  <img alt="susie_fast needs 24 times less time than susieR for the model fit and 14 times less than a typical pipeline for a whole run" src="docs/img/speedup-light.svg" width="760">
+  <img alt="susie_fast needs 24 times less CPU time than susieR for the model fit and 15 times less than a typical pipeline for a whole run" src="docs/img/speedup-light.svg" width="760">
 </picture>
 
-<sub><b>Model fit</b> is the comparison with susieR itself: <code>susie_rss()</code> against <code>susie_fast fit</code> on the same LD matrix, 92 regions. <b>Whole pipeline</b> is everything from the summary statistics to the credible sets for 800 GWAS loci and 1,599 eQTL genes. susieR does not read summary statistics or compute LD, so users build that part themselves; the comparison here is a common way to do it (tabix, <code>data.table::fread</code>, plink2 and susieR in one R script) against one <code>susie_fast finemap</code> command. Public data, one thread for both, one 4-core machine.</sub>
+<sub><b>Model fit</b> is the comparison with susieR itself: <code>susie_rss()</code> against <code>susie_fast fit</code> on the same LD matrix, 92 regions. <b>Whole pipeline</b> is everything from the summary statistics to the credible sets for 800 GWAS loci and 1,599 eQTL genes. susieR does not read summary statistics or compute LD, so users build that part themselves; the comparison here is a common way to do it (tabix, <code>data.table::fread</code>, plink2 and susieR in one R script) against one <code>susie_fast finemap</code> command. Public data, one thread for both, one 4-core machine. Times are CPU time (user plus system); wall time and memory are in <a href="docs/BENCHMARKS.md">docs/BENCHMARKS.md</a>.</sub>
 
 ## Install
 
@@ -39,24 +39,29 @@ One file, nothing else to install. That is the Linux binary for Intel or AMD pro
 susieR on the same machine. The other platforms have native binaries on the
 [release page](https://github.com/fast-genetics/susie_fast/releases/latest):
 
-| Platform | File | PIPs against the reference |
+| Platform | File | Against the reference |
 |---|---|---|
 | Linux, Intel or AMD | `susie_fast-x86_64-linux` | the reference |
-| Linux, ARM | `susie_fast-aarch64-linux` | identical (same maths library as the reference) |
-| macOS, Apple silicon (M chips) | `susie_fast-aarch64-macos` | within 1e-6 (measured: 4e-8) |
-| macOS, Intel | `susie_fast-x86_64-macos` | within 1e-6 (measured: 4e-8) |
-| Windows, Intel or AMD | `susie_fast-x86_64-windows.exe` | within 1e-6 (measured: 3e-8) |
+| Linux, ARM | `susie_fast-aarch64-linux` | identical |
+| macOS, Apple silicon (M chips) | `susie_fast-arm64-macos` | identical |
+| Windows, Intel or AMD | `susie_fast-x86_64-windows.exe` | identical |
 
-Off the reference platform the last digits can differ, because `exp`, `log` and `pow` come
-from the maths library of the operating system; susieR itself differs between these systems
-in the same way. "Measured" is the largest PIP difference in the 1,408 bundled fits; the
-credible sets were the same in all of them. `susie_fast selftest` says what was compared on
-your machine. On macOS, allow
-the downloaded file to run with `xattr -d com.apple.quarantine susie_fast-aarch64-macos`.
+"Identical" is every number of the 1,408 bundled fits, the LD matrix and the tables of the
+batch example, tested on a machine of each kind for every release. R takes `exp`, `log`
+and `pow` from the maths library of the operating system, so susieR itself gives other
+last digits on macOS and Windows than on Linux. susie_fast carries the three functions of
+the reference platform and gives the same numbers everywhere
+([docs/VALIDATION.md](docs/VALIDATION.md#what-depends-on-the-machine)).
+`susie_fast selftest` checks this on your machine. On macOS, allow the downloaded file to
+run with `xattr -d com.apple.quarantine susie_fast-arm64-macos`. There is no binary for
+Intel Macs; build from source there.
 
-Container (Apptainer / Singularity), the Linux binary with tabix:
-`curl -L -O https://github.com/fast-genetics/susie_fast/releases/latest/download/susie_fast.sif`,
-then `apptainer run susie_fast.sif --help`. Docker: `docker build -f container/Dockerfile -t susie_fast .`
+Containers. Docker: `docker run --rm ghcr.io/fast-genetics/susie_fast:latest --help`.
+Apptainer / Singularity: `susie_fast-X.Y.Z-x86_64.sif` on the release page, built from
+source with tabix inside; `apptainer run susie_fast-X.Y.Z-x86_64.sif --help`. The
+installation of the original that everything here is compared with (R, susieR 0.14.2,
+plink2, tabix) is a container too:
+[release `original-susieR-0.14.2`](https://github.com/fast-genetics/susie_fast/releases/tag/original-susieR-0.14.2).
 From source: `./build.sh` (needs a Rust toolchain).
 
 ## Quick start
@@ -180,13 +185,14 @@ returned unconverged.
 <details>
 <summary><b>Time and memory as the problem grows</b></summary>
 
-One 4-core virtual machine, one thread for both programs, wall-clock time of the whole process.
+One 4-core virtual machine, one thread for both programs, CPU time (user plus system) of the
+whole process; wall time is beside it in the tables.
 Stock is susieR 0.14.2 in R 4.5.3 with its reference BLAS; in the whole runs it is tabix, fread,
 plink2 and susieR in one R session. All tables: [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/bench_fit_time-dark.svg">
-  <img alt="Time of one fit by number of variants: stock susieR 643 seconds at 12,097 variants, susie_fast 7.4 seconds" src="docs/img/bench_fit_time-light.svg" width="760">
+  <img alt="CPU time of one fit by number of variants: stock susieR 643 seconds at 12,097 variants, susie_fast 7.4 seconds" src="docs/img/bench_fit_time-light.svg" width="760">
 </picture>
 
 <picture>
@@ -196,22 +202,22 @@ plink2 and susieR in one R session. All tables: [docs/BENCHMARKS.md](docs/BENCHM
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/bench_batch_gwas_time-dark.svg">
-  <img alt="Time of a whole run by number of GWAS loci: 800 loci take 13,179 seconds with the stock pipeline and 829 with susie_fast" src="docs/img/bench_batch_gwas_time-light.svg" width="760">
+  <img alt="Time of a whole run by number of GWAS loci: 800 loci take 12,969 CPU seconds with the stock pipeline and 780 with susie_fast" src="docs/img/bench_batch_gwas_time-light.svg" width="760">
 </picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/bench_batch_time-dark.svg">
-  <img alt="Time of a whole run by number of genes: 1,000 genes take 3,018 seconds with the stock pipeline and 243 with susie_fast" src="docs/img/bench_batch_time-light.svg" width="760">
+  <img alt="Time of a whole run by number of genes: 1,000 genes take 2,503 CPU seconds with the stock pipeline and 192 with susie_fast" src="docs/img/bench_batch_time-light.svg" width="760">
 </picture>
 
-| Hard case | Variants | Stock susieR | susie_fast | From R (`susie_fast_rss`) |
+| Hard case (CPU time) | Variants | Stock susieR | susie_fast | From R (`susie_fast_rss`) |
 |---|---:|---:|---:|---:|
 | LDL cholesterol at SORT1, 4 Mb | 12,097 | 643 s, 11.5 GB | 7.4 s, 1.2 GB | 18 s |
 | LDL cholesterol in the MHC, 2 Mb | 20,039 | out of memory (12 GB) | 14 s, 3.1 GB | - |
-| LDL cholesterol at APOE, 1 Mb (does not converge in 100 iterations) | 3,755 | 66 s | 1.1 s | 2.7 s |
-| SORT1, 400 kb, `refine = TRUE` | 1,088 | 206 s | 9.8 s | 10 s |
-| 80 causal variants, `L = 90` (synthetic) | 4,000 | 485 s | 48 s | 50 s |
-| 800 GWAS loci, from summary statistics | 1.5 million in all | 3.7 h, 15 GB | 14 min, 3.3 GB | - |
+| LDL cholesterol at APOE, 1 Mb (does not converge in 100 iterations) | 3,755 | 66 s | 1.1 s | 2.4 s |
+| Coronary artery disease at 9p21, 400 kb, `refine = TRUE` | 1,018 | 209 s | 13 s | 13 s |
+| 80 causal variants, `L = 90` (synthetic) | 4,000 | 484 s | 48 s | 49 s |
+| 800 GWAS loci, from summary statistics | 1.5 million in all | 3.6 h, 15 GB | 13 min, 3.3 GB | - |
 
 **Where the original is good enough.** One ordinary locus (2,000 variants) takes susieR 26
 seconds. For a handful of loci of that size there is nothing to gain. The original stops

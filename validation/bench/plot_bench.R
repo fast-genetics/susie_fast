@@ -5,10 +5,10 @@ a <- commandArgs(trailingOnly = TRUE)
 res <- a[1]; out <- a[2]
 info <- read.delim(file.path(res, "info.tsv"), check.names = FALSE)
 info <- info[!duplicated(info$label, fromLast = TRUE), ]
-tim <- read.delim(file.path(res, "timings.tsv"))
+tim <- read.delim(file.path(res, "timings.tsv")); tim$cpu_s <- tim$user_s + tim$sys_s      # CPU time is what the charts show
 tim <- tim[tim$exit == 0, ]
-# one row per label and step: the fastest repeat, and the peak memory in GB
-best <- aggregate(cbind(wall_s, maxrss_kb) ~ label + step, tim, min)
+# one row per label and step: the repeat with the least CPU time, and the peak memory in GB
+best <- aggregate(cbind(cpu_s, maxrss_kb) ~ label + step, tim, min)
 best$gb <- best$maxrss_kb / 1e6
 best$p <- info$p[match(best$label, info$label)]
 
@@ -61,8 +61,8 @@ ser <- function(name, col, d) c(list(name = name, col = col), d)
 
 # 1 and 2: one GWAS locus (LDL cholesterol at SORT1), growing window
 pre <- "size_ldl_sort1_"
-line_chart("bench_fit_time", "Time of one fit as the region grows", "Seconds, wall clock, default settings; LDL cholesterol GWAS at SORT1, 1000 Genomes panel",
-           list(ser("stock susieR", "stock", pick(pre, "stock_fit", "wall_s")), ser("susie_fast", "fast", pick(pre, "fast_fit_t1", "wall_s"))),
+line_chart("bench_fit_time", "Time of one fit as the region grows", "CPU seconds, default settings; LDL cholesterol GWAS at SORT1, 1000 Genomes panel",
+           list(ser("stock susieR", "stock", pick(pre, "stock_fit", "cpu_s")), ser("susie_fast", "fast", pick(pre, "fast_fit_t1", "cpu_s"))),
            "variants in the region", "s", "Time of one fit by number of variants, stock susieR against susie_fast")
 line_chart("bench_fit_memory", "Peak memory of one fit as the region grows", "GB; LDL cholesterol GWAS at SORT1, 1000 Genomes panel",
            list(ser("stock susieR", "stock", pick(pre, "stock_fit", "gb")), ser("susie_fast", "fast", pick(pre, "fast_fit_t1", "gb"))),
@@ -71,23 +71,23 @@ line_chart("bench_fit_memory", "Peak memory of one fit as the region grows", "GB
 # 3: many regions in one run (the whole pipeline: read, match, LD, fit, write)
 f <- file.path(res, "timings_regions.tsv")
 if (file.exists(f)) {
-    r <- read.delim(f); r <- r[r$exit == 0, ]
+    r <- read.delim(f); r <- r[r$exit == 0, ]; r$cpu_s <- r$user_s + r$sys_s
     r$set <- sub("_[0-9]+$", "", r$n_regions); r$n <- as.numeric(sub(".*_", "", r$n_regions))
-    b <- aggregate(wall_s ~ set + n + program + threads, r, min)
-    g <- function(set, prog, th) { k <- b[b$set == set & b$program == prog & b$threads == th, ]; list(x = k$n, y = k$wall_s) }
+    b <- aggregate(cpu_s ~ set + n + program + threads, r, min)
+    g <- function(set, prog, th) { k <- b[b$set == set & b$program == prog & b$threads == th, ]; list(x = k$n, y = k$cpu_s) }
     batch <- function(name, set, title, sub, xlab)
         line_chart(name, title, sub, list(ser("tabix + plink2 + susieR", "stock", g(set, "stock", 1)), ser("susie_fast", "fast", g(set, "susie_fast_default", 1))),
                    xlab, "s", paste("Time of a whole run by number of", xlab, "stock pipeline against susie_fast"))
     batch("bench_batch_time", "blood", "Time of a whole run as the number of genes grows",
-          "Seconds, wall clock, from summary statistics to credible sets; GTEx whole blood eQTL, 1000 Genomes panel", "genes fine-mapped")
+          "CPU seconds, from summary statistics to credible sets; GTEx whole blood eQTL, 1000 Genomes panel", "genes fine-mapped")
     if (any(b$set == "gwas")) batch("bench_batch_gwas_time", "gwas", "Time of a whole run as the number of GWAS loci grows",
-          "Seconds, wall clock, from summary statistics to credible sets; four lipid and heart GWAS, 1000 Genomes panel", "loci fine-mapped")
+          "CPU seconds, from summary statistics to credible sets; four lipid and heart GWAS, 1000 Genomes panel", "loci fine-mapped")
 }
 
 # 4: synthetic data, number of true signals (L follows the number of signals)
 if (any(startsWith(best$label, "synth_signals_"))) {
-    k <- function(step) { b <- best[startsWith(best$label, "synth_signals_") & best$step == step, ]; list(x = as.numeric(sub(".*_k([0-9]+).*", "\\1", b$label)), y = b$wall_s) }
-    line_chart("bench_signals_time", "Time of one fit as the number of signals grows", "Seconds, wall clock; synthetic region, L set above the number of causal variants",
+    k <- function(step) { b <- best[startsWith(best$label, "synth_signals_") & best$step == step, ]; list(x = as.numeric(sub(".*_k([0-9]+).*", "\\1", b$label)), y = b$cpu_s) }
+    line_chart("bench_signals_time", "Time of one fit as the number of signals grows", "CPU seconds; synthetic region, L set above the number of causal variants",
                list(ser("stock susieR", "stock", k("stock_fit")), ser("susie_fast, 1 thread", "fast", k("fast_fit_t1"))),
                "causal variants", "s", "Time of one fit by number of causal variants, stock susieR against susie_fast")
 }
@@ -109,15 +109,15 @@ bar_chart <- function(name, rows, alt) {
 }
 fmt_big <- function(v, unit) if (v >= 7200) sprintf("%.1f h", v / 3600) else if (v >= 120) sprintf("%.0f min", v / 60) else sprintf("%.0f s", v)
 both <- intersect(best$label[best$step == "stock_fit"], best$label[best$step == "fast_fit_t1"]); both <- both[!grepl("^openblas_", both)]
-tot <- function(step) sum(best$wall_s[best$step == step & best$label %in% both])
-ldt <- aggregate(user_s ~ label + step, tim[tim$step %in% c("plink2_ld", "fast_ld") & !grepl("^openblas_", tim$label), ], min)
-r <- read.delim(file.path(res, "timings_regions.tsv")); r <- r[r$exit == 0 & r$threads == 1, ]
+tot <- function(step) sum(best$cpu_s[best$step == step & best$label %in% both])
+ldt <- aggregate(cpu_s ~ label + step, tim[tim$step %in% c("plink2_ld", "fast_ld") & !grepl("^openblas_", tim$label), ], min)
+r <- read.delim(file.path(res, "timings_regions.tsv")); r <- r[r$exit == 0 & r$threads == 1, ]; r$cpu_s <- r$user_s + r$sys_s
 r$set <- sub("_[0-9]+$", "", r$n_regions); r$n <- as.numeric(sub(".*_", "", r$n_regions))
-b <- aggregate(wall_s ~ set + n + program, r, min); st <- b[b$program == "stock", ]; st <- st[st$n == ave(st$n, st$set, FUN = max), ]      # the largest stock run of each set
+b <- aggregate(cpu_s ~ set + n + program, r, min); st <- b[b$program == "stock", ]; st <- st[st$n == ave(st$n, st$set, FUN = max), ]      # the largest stock run of each set
 fa <- merge(st[, c("set", "n")], b[b$program == "susie_fast_default", ])
 bar_chart("speedup", list(
-    list(name = "Model fit, against susieR", what = sprintf("%d regions, same LD matrix for both, wall time", length(both)), stock = tot("stock_fit"), fast = tot("fast_fit_t1"), stock_label = "susie_rss()", unit = "s"),
-    list(name = "Whole pipeline, against a typical one", what = sprintf("%s regions from summary statistics to credible sets, wall time", formatC(sum(st$n), big.mark = ",", format = "d")), stock = sum(st$wall_s), fast = sum(fa$wall_s), stock_label = "tabix + fread + plink2 + susieR", unit = "s")),
+    list(name = "Model fit, against susieR", what = sprintf("%d regions, same LD matrix for both, CPU time", length(both)), stock = tot("stock_fit"), fast = tot("fast_fit_t1"), stock_label = "susie_rss()", unit = "s"),
+    list(name = "Whole pipeline, against a typical one", what = sprintf("%s regions from summary statistics to credible sets, CPU time", formatC(sum(st$n), big.mark = ",", format = "d")), stock = sum(st$cpu_s), fast = sum(fa$cpu_s), stock_label = "tabix + fread + plink2 + susieR", unit = "s")),
     "Time of susie_fast against susieR for the model fit, and against a typical pipeline for a whole run")
 cat(sprintf("speedup chart: fit %.0f / %.0f s (%d regions); LD %.0f / %.0f CPU s; whole run %.0f / %.0f s (%d regions: %s)\n", tot("stock_fit"), tot("fast_fit_t1"), length(both),
-            sum(ldt$user_s[ldt$step == "plink2_ld"]), sum(ldt$user_s[ldt$step == "fast_ld"]), sum(st$wall_s), sum(fa$wall_s), sum(st$n), paste(st$set, st$n, collapse = ", ")))
+            sum(ldt$cpu_s[ldt$step == "plink2_ld"]), sum(ldt$cpu_s[ldt$step == "fast_ld"]), sum(st$cpu_s), sum(fa$cpu_s), sum(st$n), paste(st$set, st$n, collapse = ", ")))

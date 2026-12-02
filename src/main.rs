@@ -10,6 +10,7 @@
 mod brent;
 mod cli;
 mod finemap;
+mod gmath;
 mod io;
 mod ld80;
 mod panel;

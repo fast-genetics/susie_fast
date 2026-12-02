@@ -47,17 +47,17 @@ fn window_reader_returns_the_window() {
     }
 }
 
-/// Does this machine have the maths library the recorded tables were made with (the one of
-/// tests/golden/libm_fingerprint.txt)? Then the numbers must be the recorded ones exactly;
-/// elsewhere the last digits move, as they do for susieR itself, and a tolerance applies.
+/// susie_fast carries exp, log and pow of the reference platform (src/gmath.rs), so the recorded
+/// tables must come out the same on every platform. Checked first: the fingerprint of selftest.
 fn reference_libm() -> bool {
     let here = String::from_utf8(bin().arg("selftest").output().unwrap().stdout).unwrap();
     let here: Vec<&str> = here.lines().filter(|l| l.starts_with("libm")).collect();
     let reference = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/libm_fingerprint.txt")).unwrap();
-    here == reference.lines().collect::<Vec<_>>()
+    assert_eq!(here, reference.lines().collect::<Vec<_>>(), "exp, log, pow, fma or sqrt do not give the reference's bits on this machine");
+    true
 }
 
-/// Two numbers written as text: the same text on the reference maths library, within 1e-6 elsewhere.
+/// Two numbers written as text: the same text.
 fn same_number(exact: bool, a: &str, b: &str, what: &str) {
     if exact { assert_eq!(a, b, "{what}"); return; }
     let (x, y): (f64, f64) = (a.parse().unwrap(), b.parse().unwrap());

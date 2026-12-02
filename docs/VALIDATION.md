@@ -95,13 +95,10 @@ error message where susieR stops. The test suite fits all of them with susie_fas
 
 The stored results were made in the container of the original
 ([`container/original/`](../container/original)) on Linux x86-64 with a current C maths
-library (glibc 2.35, 2.36 and the image of the continuous integration give the same `exp`,
-`log` and `pow`; the fingerprint is in `tests/golden/libm_fingerprint.txt`). The machines of the continuous integration have that
-library, so on every pull request each of the 1,408 digests has to agree: every number of
-every fit, not only the PIPs. The same holds for the tables of the batch command that the
-tests compare. On a machine with another maths library (an older glibc, macOS, Windows)
-stock susieR gives other last digits, and the tests compare PIPs to 1e-6 and the number of
-credible sets.
+library (glibc 2.35, 2.36 and 2.39 give the same `exp`, `log` and `pow`). On every pull
+request each of the 1,408 digests has to agree: every number of every fit, not only the
+PIPs. The same holds for the tables of the batch command that the tests compare, and for
+every platform a release is built for (see "What depends on the machine").
 
 | Group | Configurations |
 |---|---|
@@ -121,41 +118,52 @@ credible sets.
 
 susieR's last digits are not a property of susieR alone. R takes `exp`, `log` and `pow` from
 the C library of the system, and matrix products from whichever BLAS it is linked to, so two
-installations of the same susieR release can disagree in the last bits. susie_fast calls the
-C library of the machine it runs on and sums in the order of R's reference BLAS. It therefore
-gives the bits of an R with the reference BLAS beside it, and that is the claim of this
-repository.
+installations of the same susieR release can disagree in the last bits. The reference of
+this repository is R on Linux x86-64 (glibc) with the reference BLAS. susie_fast sums in the
+order of the reference BLAS and carries the three functions of glibc itself
+([`src/gmath.rs`](../src/gmath.rs)), so it gives the bits of that R on every machine.
 
-With OpenBLAS, R itself computes other last digits. Six of the benchmark regions were fitted
-by the same susieR 0.14.2 linked to OpenBLAS: its PIPs differ from those of R with the
-reference BLAS (and so from susie_fast) by up to 1.2e-9, with the same credible sets
+**`exp`, `log` and `pow`.** `src/gmath.rs` follows glibc's code (2.28 and newer) operation for
+operation, with a fused multiply-add in exactly the places where the compiled library has
+one; these places were read from the disassembly of the library. It was compared with the
+functions of glibc 2.35 on 3.2 billion arguments and with those of glibc 2.39 on 320
+million (any bit pattern, the ranges a fit uses, around 0 and 1, subnormal numbers): every
+result has the same bits
+(`GMATH_TEST_N=200000000 cargo test --release gmath`). The test suite repeats this with two
+million arguments per range wherever the system library is glibc, and the 1,408 stored
+susieR results, made with glibc 2.39, are compared in every number.
+
+**BLAS.** With OpenBLAS, R itself computes other last digits. Six of the benchmark regions
+were fitted by the same susieR 0.14.2 linked to OpenBLAS: its PIPs differ from those of R
+with the reference BLAS (and so from susie_fast) by up to 1.2e-9, with the same credible sets
 ([`BENCHMARKS.md`](BENCHMARKS.md#stock-susier-linked-to-openblas)). A difference of that size
 between susie_fast and an R session elsewhere is the difference between two R sessions.
 
-`susie_fast selftest` prints a fingerprint of the maths library and fits four bundled cases.
+**Long-double sums.** R sums in `long double`, which has 80 bits on x86-64. susie_fast does
+these sums with the x87 unit where it can and otherwise with the same arithmetic written in
+integers (`src/ld80.rs`); the two are tested against each other on random input and gave the
+same output files on 300 real regions.
 
 ### Other platforms
 
 Linux on x86-64 is the reference platform, and everything above was measured there. The
-binaries for the other platforms are built and tested on machines of their kind
-([`native.yml`](../.github/workflows/native.yml)): the 1,408 bundled fits, the LD matrix
-against plink2's file and the batch command on the example data. The LD matrix and the
-tables of the batch example are byte-identical on all of them. Where the maths library is the reference's the fits
-must equal the stored susieR results in every number; elsewhere the PIPs are compared with a
-tolerance of 1e-6 and the number of credible sets must be the same.
+binaries for the other platforms are built and tested on machines of their kind, for every
+release ([`release.yml`](../.github/workflows/release.yml)): the 1,408 bundled fits, the LD
+matrix against plink2's file and the batch command on the example data.
 
-| Platform | Largest PIP difference in the 1,408 fits | Long-double sums |
-|---|---:|---|
-| Linux arm64 | 0: every number of every fit identical | in software |
-| macOS, Apple silicon | 4.3e-8 | in software |
-| macOS, Intel (run under Rosetta) | 4.4e-8 | x87 |
-| Windows x86-64 | 2.8e-8 | in software |
+| Platform | The 1,408 fits, the LD matrix, the batch tables | Long-double sums |
+|---|---|---|
+| Linux arm64 | every number identical to the reference | in software |
+| macOS, Apple silicon | every number identical to the reference | in software |
+| Windows x86-64 | every number identical to the reference | in software |
 
-R sums in `long double`, which has 80 bits on x86-64. susie_fast does these sums with the x87
-unit where it can and otherwise with the same arithmetic written in integers
-(`src/ld80.rs`); the two are tested against each other on random input and gave the same
-output files on 300 real regions. What remains different between platforms is `exp`, `log`
-and `pow` of the system's maths library. No comparison with R on these platforms was made.
+Up to version 2.1.1 susie_fast called the maths library of the system, and the PIPs on macOS
+and Windows differed from the reference by up to 4.4e-8, as susieR's own do between these
+systems. No comparison with R on these platforms was made: R on macOS or Windows is not the
+reference, and its last digits differ from R on Linux.
+
+`susie_fast selftest` checks the three functions and fits four bundled cases, which must give
+the stored PIPs of susieR bit for bit, on any machine.
 
 ## The coverage column of susieR
 

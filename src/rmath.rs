@@ -2,8 +2,6 @@
 // Part of susie_fast (https://github.com/fast-genetics/susie_fast). See LICENSE and THIRD_PARTY.md.
 //! Scalar pieces of R's arithmetic that susieR relies on, reproduced branch for branch.
 
-extern "C" { fn pow(x: f64, y: f64) -> f64; }
-
 pub const M_LN_SQRT_2PI: f64 = 0.918938533204672741780329736406;
 
 /// R: dnorm(x, 0, sigma, log = TRUE), with log(sigma) supplied by the caller (nmath/dnorm.c).
@@ -21,12 +19,13 @@ pub fn dnorm_log(x: f64, sigma: f64, ln_sigma: f64) -> f64 {
     -(M_LN_SQRT_2PI + 0.5 * x * x + ln_sigma)
 }
 
-/// R: x^(-1)  (arithmetic.c R_pow, which defers to libm pow for finite arguments)
+/// R: x^(-1)  (arithmetic.c R_pow, which defers to libm pow for finite arguments; gmath has
+/// the pow of the reference platform)
 #[inline]
 pub fn r_pow_m1(x: f64) -> f64 {
     if x == 1.0 { return 1.0; }
     if x == 0.0 { return f64::INFINITY; }
-    if x.is_finite() { return unsafe { pow(x, std::hint::black_box(-1.0)) }; }
+    if x.is_finite() { return crate::gmath::pow_m1(x); }
     if x.is_nan() { return x; }
     if x > 0.0 { 0.0 } else { -0.0 }
 }

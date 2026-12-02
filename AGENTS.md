@@ -12,10 +12,11 @@ curl -L -o susie_fast https://github.com/fast-genetics/susie_fast/releases/lates
 chmod +x susie_fast && ./susie_fast selftest     # Linux x86-64, glibc 2.17 or newer, nothing else needed
 ```
 
-Other platforms, same release page: `susie_fast-aarch64-linux`, `susie_fast-aarch64-macos` (M chips),
-`susie_fast-x86_64-macos`, `susie_fast-x86_64-windows.exe`. Linux x86-64 is the reference platform
-(`--exact` is bit-identical to susieR there); the others agree with it within a small tolerance, see
-the README. Container: `susie_fast.sif` on the release page (`apptainer run susie_fast.sif ...`).
+Other platforms, same release page: `susie_fast-aarch64-linux`, `susie_fast-arm64-macos` (M chips),
+`susie_fast-x86_64-windows.exe`. Linux x86-64 is the reference platform (`--exact` is bit-identical
+to susieR there); the others give the same numbers, bit for bit. Containers:
+`ghcr.io/fast-genetics/susie_fast:X.Y.Z` (Docker) and `susie_fast-X.Y.Z-x86_64.sif` on the release
+page (`apptainer run susie_fast-X.Y.Z-x86_64.sif ...`).
 
 ## Pick the command
 
@@ -274,28 +275,37 @@ cargo test --release -- --test-threads=1     # about two minutes
 * **Adding a bundled case:** add the region to `validation/synthetic_regions.R`, then run
   `validation/make_golden.R tests/golden` with stock susieR, once per susieR version
   (`SUSIER_LIB=/opt/susieR_0.12.35` for the older one), inside the container of
-  `container/original/` on a Linux x86-64 machine whose `susie_fast selftest` prints the
-  fingerprint of `tests/golden/libm_fingerprint.txt`. It writes the inputs and the rows of
+  `container/original/` on a Linux x86-64 machine with glibc 2.28 or newer (R takes `exp`,
+  `log` and `pow` from it). It writes the inputs and the rows of
   `manifest.tsv`. Commit both, and cut `tests/golden/selftest_pips.f64` again if a case of
   `selftest` changed. Only synthetic or public data.
 * Benchmarks: `validation/bench/bench_region.sh` (one region, stock against susie_fast) and
   `bench_regions.sh` (whole runs) write the tables that `summarise_bench.R` and
   `plot_bench.R` turn into `docs/BENCHMARKS.md` and the charts.
-* **Platforms.** Linux x86-64 is the reference: bit-identical in exact mode. macOS (Apple
-  silicon and Intel), Windows x86-64 and Linux arm64 are built natively and must agree with it
-  within the tolerance of `tests/golden.rs`. No code that only one architecture can run
+* **Platforms.** Linux x86-64 is the reference: bit-identical to susieR in exact mode. macOS
+  (Apple silicon), Windows x86-64 and Linux arm64 are built natively and must give the same
+  numbers, bit for bit; the tests have no tolerance. For that, `exp`, `log` and `pow(x, -1)`
+  are not taken from the system: `src/gmath.rs` has glibc's, and its tests compare it with
+  the system's functions where the system library is glibc. Never call `f64::exp`, `ln`,
+  `powf` or another libm function in code that produces results; add the function to
+  `src/gmath.rs` with a test instead (`validation/maths/` says how). No code that only one architecture can run
   without a portable path beside it (`src/ld80.rs`: x87 assembly and the same arithmetic in
   integers, tested against each other; `src/simd.rs`: the AVX versions are x86-64 only).
   Check the other targets before pushing: `cargo check --release --tests --target aarch64-apple-darwin`
   (and `x86_64-pc-windows-msvc`, `aarch64-unknown-linux-gnu`), after `rustup target add`.
 * **CI minutes are limited** (2,000 a month while the repository is private; a macOS minute
   counts ten times, a Windows minute twice). `ci.yml` runs on Linux only, once per pull
-  request and on main. `native.yml` builds and tests the other platforms and runs on a
-  release tag or by hand (`gh workflow run native.yml --ref <branch>`); run it by hand once
-  before a release that touches platform-specific code, not on every push.
+  request and on main. `release.yml` builds and tests all four platforms on a release tag
+  or by hand (`gh workflow run release.yml --ref <branch>`, nothing is published then); run
+  it by hand once before a release that touches platform-specific code, not on every push.
+  Budget: 300 billed minutes a month (`ci_minutes.sh` of the port-tool skill counts them).
 * **Releasing.** Tag `vX.Y.Z` on a commit of main that CI has tested. `release.yml` attaches
-  the binaries of all platforms. Then build the Apptainer image locally and attach it:
-  `container/build_sif.sh X.Y.Z`. No container image is built in a GitHub Action.
+  the binaries of the four platforms and pushes the Docker image
+  `ghcr.io/fast-genetics/susie_fast`. Then build the Apptainer image locally, from a clean
+  checkout of the tag, and attach it:
+  `apptainer build susie_fast-X.Y.Z-x86_64.sif container/susie_fast.def`,
+  `apptainer run susie_fast-X.Y.Z-x86_64.sif selftest`, `sha256sum`, `gh release upload`.
+  The container of the original is the release `original-susieR-0.14.2`.
 * Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## What must never be written here

@@ -1,14 +1,30 @@
-# Apptainer / Singularity image of susie_fast: the released Linux x86-64 binary and tabix.
-# Built locally, not in a GitHub Action:  container/build_sif.sh <version>
-#   apptainer run susie_fast.sif finemap --help
+# Apptainer / Singularity image of susie_fast with tabix, built from source. From a clean
+# checkout of a tag:
+#   apptainer build susie_fast-X.Y.Z-x86_64.sif container/susie_fast.def
+#   apptainer run susie_fast-X.Y.Z-x86_64.sif selftest
+#   apptainer run susie_fast-X.Y.Z-x86_64.sif finemap --help
 Bootstrap: docker
-From: debian:bookworm-slim
+From: rust:1-bookworm
+Stage: build
 
 %files
-    dist/susie_fast-x86_64-linux /usr/local/bin/susie_fast
+    Cargo.toml /src/Cargo.toml
+    Cargo.lock /src/Cargo.lock
+    rust-toolchain.toml /src/rust-toolchain.toml
+    src /src/src
+    tests/golden /src/tests/golden
 
 %post
-    chmod 755 /usr/local/bin/susie_fast
+    cd /src && cargo build --release --locked
+
+Bootstrap: docker
+From: debian:bookworm-slim
+Stage: final
+
+%files from build
+    /src/target/release/susie_fast /usr/local/bin/susie_fast
+
+%post
     apt-get update && apt-get install -y --no-install-recommends tabix && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 %test
