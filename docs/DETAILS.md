@@ -92,6 +92,26 @@ datasets and the scripts are in [`docs/VALIDATION.md`](VALIDATION.md).
   iteration limits and combinations), with susieR 0.12.35 and 0.14.2: 1,408 stored results
   that the test suite checks.
 
+### What the result rests on
+
+Identity with susieR needs more than susieR's own code. This is everything a number of the
+output depends on, and where susie_fast takes it from:
+
+| What | In the original | In susie_fast |
+|---|---|---|
+| The model fit, the order of every sum | susieR 0.14.2 and 0.12.35, the code path of `susie_rss()` | ported operation for operation: `src/susie.rs` |
+| Matrix products | R's reference BLAS | the same order of operations: `src/xtx.rs`, `src/simd.rs` |
+| Sums in `long double` (80 bits) | R's sums and means | `src/ld80.rs`: x87 where it exists, the same arithmetic in integers elsewhere |
+| `exp`, `log`, `pow` | the C library of the system (glibc on the reference platform) | carried: `src/gmath.rs`, the bits of glibc |
+| Distribution and helper functions | R's `dnorm`, `max`, `median`, Brent's minimiser | ported: `src/rmath.rs`, `src/brent.rs` |
+| Random numbers | R's Mersenne Twister, `set.seed()`, `sample()` | ported: `src/rrng.rs` |
+| The LD matrix | `plink2 --r-unphased` | ported: `src/panel.rs`, `src/ld80.rs` |
+| Reading the tables | tabix, `data.table::fread` (its number parsing) | own code: `src/tabix.rs`, `src/finemap.rs` |
+
+Nothing is taken from the machine. These parts are in this repository for now; they are to
+move to the organisation's shared library, `fast_core`
+([fast-genetics/skills, issue 19](https://github.com/fast-genetics/skills/issues/19)).
+
 ### What "the same numbers" means, exactly
 
 * susie_fast reproduces **susieR 0.14.2** (current CRAN release, the default) and **0.12.35**

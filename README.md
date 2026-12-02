@@ -244,8 +244,19 @@ many effects (`L` above 30), and with thousands of regions.
 <details>
 <summary><b>Limitations</b></summary>
 
-* x86-64 Linux only. The exact long-double arithmetic is x87; there is no ARM version.
-* Reference panels as PLINK1 binary filesets, autosomes only.
+* In scope is fine-mapping from summary statistics from start to end: reading the summary
+  statistics, matching them to the panel, the LD matrix (`ld`), the fit of `susie_rss()`
+  with its options (`fit`), and all of it for many regions in one call (`finemap`).
+* Out of scope, with the reason: `susie()` on individual-level data (another code path of
+  susieR, with an answer key of its own to build); the plotting functions (presentation);
+  the development version 2.0.0 of susieR (an unreleased rewrite; a released version can be
+  added beside the two that are covered); panels that are not PLINK1 binary filesets, and
+  the sex chromosomes (other readers and other dosage rules, each with cases of its own).
+  Each can be proposed as an addition.
+* Random numbers: susieR draws them in one place, the purity of a credible set with more
+  than 100 variants. Both modes draw exactly as R does after `set.seed(seed)`, once per
+  region, so the result is the same for the same seed and does not depend on the threads
+  or on the order of the regions.
 * A region needs about 4 bytes x (its variants)² of memory while it is worked on, plus about
   10 bits per variant and panel sample. The batch command schedules regions so that this
   estimate stays within a budget (`--max-memory`, by default 60 % of what the job has).
