@@ -559,8 +559,10 @@ const LN2_HI: u64 = 0x3fe62e42fefa3800;
 const LN2_LO: u64 = 0x3d2ef35793c76730;
 // END TABLES
 
-/// Against the system's functions, where the system library is glibc (2.28 or newer, on a
-/// processor with fused multiply-add): every result must have the same bits.
+/// Against the system's functions, where the system library is glibc 2.28 or newer on a
+/// processor with fused multiply-add: every result must have the same bits. Older glibc has
+/// other functions (its results differ from the newer ones in a few arguments per million),
+/// and without fused multiply-add glibc uses another variant; there the comparison is skipped.
 /// GMATH_TEST_N sets the number of arguments per distribution (default two million).
 #[cfg(all(test, target_os = "linux", target_env = "gnu"))]
 mod tests {
@@ -568,6 +570,20 @@ mod tests {
         fn exp(x: f64) -> f64;
         fn log(x: f64) -> f64;
         fn pow(x: f64, y: f64) -> f64;
+        fn gnu_get_libc_version() -> *const std::ffi::c_char;
+    }
+    /// Is the system library the reference (glibc 2.28 or newer, the variant with fused multiply-add)?
+    fn reference_library() -> bool {
+        let v = unsafe { std::ffi::CStr::from_ptr(gnu_get_libc_version()) }.to_string_lossy().into_owned();
+        let mut p = v.split('.').map(|x| x.parse::<u32>().unwrap_or(0));
+        let (major, minor) = (p.next().unwrap_or(0), p.next().unwrap_or(0));
+        #[cfg(target_arch = "x86_64")]
+        let fma = std::arch::is_x86_feature_detected!("fma");
+        #[cfg(not(target_arch = "x86_64"))]
+        let fma = cfg!(target_arch = "aarch64");
+        let ok = (major, minor) >= (2, 28) && fma;
+        if !ok { eprintln!("glibc {v}, fused multiply-add {fma}: not the reference library, comparison skipped"); }
+        ok
     }
     struct Rng(u64);
     impl Rng {
@@ -601,6 +617,7 @@ mod tests {
     }
     #[test]
     fn exp_has_the_bits_of_glibc() {
+        if !reference_library() { return; }
         check("exp", super::exp, &|x| unsafe { exp(x) }, &[
             ("any bit pattern", &|r| f64::from_bits(r.next())),
             ("-750 to 715", &|r| -750.0 + 1465.0 * r.unif()),
@@ -614,6 +631,7 @@ mod tests {
     }
     #[test]
     fn log_has_the_bits_of_glibc() {
+        if !reference_library() { return; }
         check("log", super::ln, &|x| unsafe { log(x) }, &[
             ("any bit pattern", &|r| f64::from_bits(r.next())),
             ("any positive bit pattern", &|r| f64::from_bits(r.next() >> 1)),
@@ -628,6 +646,7 @@ mod tests {
     }
     #[test]
     fn pow_minus_one_has_the_bits_of_glibc() {
+        if !reference_library() { return; }
         let finite = |x: f64| if x.is_finite() && x != 0.0 { x } else { 1.5 };
         check("pow(x, -1)", super::pow_m1, &|x| unsafe { pow(x, std::hint::black_box(-1.0)) }, &[
             ("any finite bit pattern", &|r| finite(f64::from_bits(r.next()))),

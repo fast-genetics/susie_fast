@@ -130,8 +130,11 @@ functions of glibc 2.35 on 3.2 billion arguments and with those of glibc 2.39 on
 million (any bit pattern, the ranges a fit uses, around 0 and 1, subnormal numbers): every
 result has the same bits
 (`GMATH_TEST_N=200000000 cargo test --release gmath`). The test suite repeats this with two
-million arguments per range wherever the system library is glibc, and the 1,408 stored
-susieR results, made with glibc 2.39, are compared in every number.
+million arguments per range wherever the system library is glibc 2.28 or newer, and the
+1,408 stored susieR results, made with glibc 2.39, are compared in every number. (glibc
+older than 2.28 has other functions, whose results differ from these in a few arguments
+per million; R on such a system differs from the reference in the same way, susie_fast
+does not.)
 
 **BLAS.** With OpenBLAS, R itself computes other last digits. Six of the benchmark regions
 were fitted by the same susieR 0.14.2 linked to OpenBLAS: its PIPs differ from those of R
