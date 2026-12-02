@@ -295,14 +295,17 @@ cargo test --release -- --test-threads=1     # about two minutes
   (and `x86_64-pc-windows-msvc`, `aarch64-unknown-linux-gnu`), after `rustup target add`.
 * **CI minutes are limited** (2,000 a month while the repository is private; a macOS minute
   counts ten times, a Windows minute twice). `ci.yml` runs on Linux only, once per pull
-  request and on main. `release.yml` builds and tests all four platforms on a release tag
-  or by hand (`gh workflow run release.yml --ref <branch>`, nothing is published then); run
+  request and on main. `release.yml` builds and tests all four platforms when a new version
+  reaches main, or by hand (`gh workflow run release.yml --ref <branch>`, nothing is published then); run
   it by hand once before a release that touches platform-specific code, not on every push.
   Budget: 300 billed minutes a month (`ci_minutes.sh` of the port-tool skill counts them).
-* **Releasing.** Tag `vX.Y.Z` on a commit of main that CI has tested. `release.yml` attaches
-  the binaries of the four platforms and pushes the Docker image
-  `ghcr.io/fast-genetics/susie_fast`. Then build the Apptainer image locally, from a clean
-  checkout of the tag, and attach it:
+* **Releasing.** A release is made by merging a pull request: raise `version` in
+  `Cargo.toml` and write `docs/releases/vX.Y.Z.md` (what changed, and any result that
+  changes) in it. A new version without its notes fails the pull request. When it is merged,
+  `release.yml` builds and tests the four platforms, tags the merge commit `vX.Y.Z`,
+  publishes the release with the notes, the binaries and their checksums, and pushes the
+  Docker image `ghcr.io/fast-genetics/susie_fast`. Nobody makes a tag by hand. Then build
+  the Apptainer image locally, from a clean checkout of the tag, and attach it:
   `apptainer build susie_fast-X.Y.Z-x86_64.sif container/susie_fast.def`,
   `apptainer run susie_fast-X.Y.Z-x86_64.sif selftest`, `sha256sum`, `gh release upload`.
   The container of the original is published as its recipe only (`container/original/`):
