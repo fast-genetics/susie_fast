@@ -246,19 +246,20 @@ cargo test --release -- --test-threads=1     # about two minutes
 | File | Holds |
 |---|---|
 | `src/susie.rs` | the fit: `susie_rss()` of susieR, operation for operation, and the credible sets |
-| `src/xtx.rs`, `src/ld80.rs`, `src/simd.rs`, `src/pread.rs` | the matrix products in the summation order of R's reference BLAS; R's long-double sums; the vector code |
-| `src/brent.rs`, `src/rmath.rs`, `src/rrng.rs` | R's `optimize()`, its maths helpers, `set.seed()` and `sample()` |
-| `src/panel.rs` | reading a PLINK fileset and the LD matrix of `plink2 --r-unphased` |
-| `src/finemap.rs`, `src/tabix.rs`, `src/io.rs` | the batch command: reading summary statistics, matching to the panel, scheduling, output tables |
+| `src/xtx.rs`, `src/simd.rs` | the matrix products in the summation order of R's reference BLAS; the vector code |
+| `src/ld80.rs`, `src/rmath.rs`, `src/rrng.rs` | R's long-double sums, its maths helpers, `set.seed()` and `sample()`: thin calls into fast_core |
+| `src/panel.rs` | reading a PLINK fileset; the LD matrix of `plink2 --r-unphased` is fast_core's `fast_plink2` |
+| `src/finemap.rs`, `src/io.rs` | the batch command: reading summary statistics, matching to the panel, scheduling, output tables |
 | `src/cli.rs` | options, help texts, `fit`, `ld`, `selftest` |
+| [fast_core](https://github.com/fast-genetics/fast_core), pinned by tag in `Cargo.toml` | glibc's `exp`, `log` and `pow` (`fast_libm`), 80-bit arithmetic (`fast_base`), R's generator and `R_pow` (`fast_rlib`), `Brent_fmin` and `mean` (`fast_rstats`), the tabix reader (`fast_tabix`), plink2's LD matrix and `--maf` filter (`fast_plink2`), each with its own answer key |
 | `r/susie_fast.R` | `susie_fast_rss()` for R users |
 | `validation/` | the campaign against stock susieR; `validation/bench/` the benchmarks on public data |
 | `docs/` | `VALIDATION.md`, `BENCHMARKS.md`, `SUSIE_NOTES.md` (errors of the original), `DETAILS.md`, charts in `img/` |
 
 ## Rules for a change
 
-* A change to a code path that affects results (anything in the first five rows of the table)
-  comes with the validation rerun: the bundled cases, and the public campaign of
+* A change to a code path that affects results (anything in the first five rows of the table,
+  and the tag of fast_core) comes with the validation rerun: the bundled cases, and the public campaign of
   [`docs/VALIDATION.md`](docs/VALIDATION.md#reproducing-the-public-part). `--exact` must stay
   bit-identical to stock susieR with the reference BLAS.
 * The order of floating-point operations is part of the result. Do not reorder sums, replace
@@ -285,14 +286,17 @@ cargo test --release -- --test-threads=1     # about two minutes
 * **Platforms.** Linux x86-64 is the reference: bit-identical to susieR in exact mode. macOS
   (Apple silicon), Windows x86-64 and Linux arm64 are built natively and must give the same
   numbers, bit for bit; the tests have no tolerance. For that, `exp`, `log` and `pow(x, -1)`
-  are not taken from the system: `src/gmath.rs` has glibc's, and its tests compare it with
-  the system's functions where the system library is glibc. Never call `f64::exp`, `ln`,
-  `powf` or another libm function in code that produces results; add the function to
-  `src/gmath.rs` with a test instead (`validation/maths/` says how). No code that only one architecture can run
-  without a portable path beside it (`src/ld80.rs`: x87 assembly and the same arithmetic in
-  integers, tested against each other; `src/simd.rs`: the AVX versions are x86-64 only).
+  are not taken from the system: fast_core's `fast_libm` has glibc's, with its own answer
+  key. Never call `f64::exp`, `ln`, `powf` or another libm function in code that produces
+  results; use `fast_libm`, and add a missing function there with its key, not here. No code
+  that only one architecture can run without a portable path beside it (`src/simd.rs`: the
+  AVX versions are x86-64 only; the x87 sums and the same arithmetic in integers are
+  fast_core's `fast_base::ld`, tested against each other there).
   Check the other targets before pushing: `cargo check --release --tests --target aarch64-apple-darwin`
   (and `x86_64-pc-windows-msvc`, `aarch64-unknown-linux-gnu`), after `rustup target add`.
+* **The shared library.** A routine of R, of glibc, of plink2 or of tabix that is missing is
+  added to fast_core with its answer key, not written here. Raising the tag of fast_core is
+  a change to a code path that affects results.
 * **CI minutes are limited** (2,000 a month while the repository is private; a macOS minute
   counts ten times, a Windows minute twice). `ci.yml` runs on Linux only, once per pull
   request and on main. `release.yml` builds and tests all four platforms when a new version

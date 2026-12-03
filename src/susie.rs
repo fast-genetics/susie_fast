@@ -14,9 +14,8 @@
 //! materialised, X'X %*% b is kept per effect instead of being recomputed three times per
 //! iteration, effects whose prior variance is zero cost nothing, the product needed for the
 //! ELBO shares a pass over the matrix with the next effect, and nothing is copied.
-use crate::brent::brent_fmin;
+use fast_rstats::stats::brent_fmin;
 use crate::ld80;
-use crate::gmath;
 use crate::rmath::{dnorm_log, r_pow_m1, rmax, rmedian};
 use crate::rrng::RRng;
 use crate::xtx::{Kind, LdStore, XtX};
@@ -114,7 +113,7 @@ impl<'a> Ser<'a> {
         self.last_v = Some(v.to_bits());
         if self.uniform {
             let sd1 = (v + self.shat2[0]).sqrt();
-            let ln1 = gmath::ln(sd1);
+            let ln1 = fast_libm::log(sd1);
             // the plain formula for the whole vector at once; dnorm's special cases redo it
             if !(sd1.is_finite() && sd1 > 0.0) || crate::simd::lbf_uniform(&mut self.lbf, self.betahat, self.dn0, sd1, ln1) {
                 for ((o, &b), &d0) in self.lbf.iter_mut().zip(self.betahat).zip(self.dn0) { *o = dnorm_log(b, sd1, ln1) - d0; }
@@ -122,7 +121,7 @@ impl<'a> Ser<'a> {
         } else {
             for (((o, &b), &d0), &s2) in self.lbf.iter_mut().zip(self.betahat).zip(self.dn0).zip(self.shat2) {
                 let sd1 = (v + s2).sqrt();
-                *o = dnorm_log(b, sd1, gmath::ln(sd1)) - d0;
+                *o = dnorm_log(b, sd1, fast_libm::log(sd1)) - d0;
             }
         }
         match self.compat {
@@ -130,7 +129,7 @@ impl<'a> Ser<'a> {
                 if self.any_inf { for (o, &s2) in self.lbf.iter_mut().zip(self.shat2) { if s2.is_infinite() { *o = 0.0; } } }
                 self.maxv = rmax(&self.lbf);
                 let m = self.maxv;
-                for ((w, &l), &pw) in self.ww.iter_mut().zip(self.lbf.iter()).zip(self.pw) { *w = gmath::exp(l - m) * pw; }
+                for ((w, &l), &pw) in self.ww.iter_mut().zip(self.lbf.iter()).zip(self.pw) { *w = fast_libm::exp(l - m) * pw; }
             }
             Compat::V0_14_2 => {
                 for ((o, &l), &lp) in self.lpo.iter_mut().zip(self.lbf.iter()).zip(self.lpw) { *o = l + lp; }
@@ -139,11 +138,11 @@ impl<'a> Ser<'a> {
                 }
                 self.maxv = rmax(&self.lpo);
                 let m = self.maxv;
-                for (w, &l) in self.ww.iter_mut().zip(self.lpo.iter()) { *w = gmath::exp(l - m); }
+                for (w, &l) in self.ww.iter_mut().zip(self.lpo.iter()) { *w = fast_libm::exp(l - m); }
             }
         }
         self.s = ld80::sum(&self.ww);
-        gmath::ln(self.s) + self.maxv
+        fast_libm::log(self.s) + self.maxv
     }
 }
 
@@ -343,7 +342,7 @@ fn core<'a>(op: &XtX<'a>, xty_in: &[f64], yty: f64, n: f64, opt: &Options, s_ini
     };
 
     let uniform = d.iter().all(|&x| x.to_bits() == d[0].to_bits());
-    let lpw: Vec<f64> = pi.iter().map(|&w| gmath::ln(w + f64::EPSILON.sqrt())).collect();
+    let lpw: Vec<f64> = pi.iter().map(|&w| fast_libm::log(w + f64::EPSILON.sqrt())).collect();
     let reltol = f64::EPSILON.sqrt();
     let symmetric = x.is_bitwise_symmetric();
 
@@ -381,7 +380,7 @@ fn core<'a>(op: &XtX<'a>, xty_in: &[f64], yty: f64, n: f64, opt: &Options, s_ini
         let s2 = ld80::sum_prod(&pd.betabar, xb, buf);
         let er2 = yty - 2.0 * pd.s1 + s2 - pd.xb2 + pd.s3;
         *er2_out = er2;
-        let eloglik = (-n) / 2.0 * gmath::ln(2.0 * std::f64::consts::PI * sigma2) - 1.0 / (2.0 * sigma2) * er2;
+        let eloglik = (-n) / 2.0 * fast_libm::log(2.0 * std::f64::consts::PI * sigma2) - 1.0 / (2.0 * sigma2) * er2;
         let obj = eloglik - pd.kl_sum;
         elbo.push(obj);
         if obj.is_infinite() { return stop("The objective becomes infinite. Please check the input."); }
@@ -413,7 +412,7 @@ fn core<'a>(op: &XtX<'a>, xty_in: &[f64], yty: f64, n: f64, opt: &Options, s_ini
                 xtr[j] = xty[j] - xtxr[j];
                 betahat[j] = (1.0 / d[j]) * xtr[j];
                 let sd0 = shat2[j].sqrt();
-                dn0[j] = dnorm_log(betahat[j], sd0, gmath::ln(sd0));
+                dn0[j] = dnorm_log(betahat[j], sd0, fast_libm::log(sd0));
                 if !dn0[j].is_finite() && !shat2[j].is_infinite() { dn0_finite = false; }
             }
             let mut ser = Ser { betahat: &betahat, shat2: &shat2, dn0: &dn0, pw: &pi, lpw: &lpw, uniform, any_inf, compat: opt.compat,
@@ -430,10 +429,10 @@ fn core<'a>(op: &XtX<'a>, xty_in: &[f64], yty: f64, n: f64, opt: &Options, s_ini
             let mut v_new = v_init;
             if opt.prior_method != PriorMethod::Em && opt.prior_method != PriorMethod::None {
                 if opt.prior_method == PriorMethod::Optim {
-                    let mut neg = |lv: f64| -> f64 { -ser.loglik(gmath::exp(lv)) };
+                    let mut neg = |lv: f64| -> f64 { -ser.loglik(fast_libm::exp(lv)) };
                     let mut lv = brent_fmin(-30.0, 15.0, |xx| { let f = neg(xx); if f.is_finite() { f } else { f64::MAX } }, reltol);
-                    if neg(lv) > neg(gmath::ln(v_init)) { lv = gmath::ln(v_init); }
-                    v_new = gmath::exp(lv);
+                    if neg(lv) > neg(fast_libm::log(v_init)) { lv = fast_libm::log(v_init); }
+                    v_new = fast_libm::exp(lv);
                 }
                 let (ll0, _) = loglik0(&mut ser, &mut loglik0_cache);
                 if ll0 + opt.check_null_threshold >= ser.loglik(v_new) { v_new = 0.0; }
@@ -453,7 +452,7 @@ fn core<'a>(op: &XtX<'a>, xty_in: &[f64], yty: f64, n: f64, opt: &Options, s_ini
                 eb[j] = b_new[j] * xtr[j];
                 eb2d[j] = d[j] * (a * m2);
             }
-            lbf_model[li] = maxv + gmath::ln(s);
+            lbf_model[li] = maxv + fast_libm::log(s);
             if opt.prior_method == PriorMethod::Em {
                 // V <- sum(alpha * post_mean2), then the same null check
                 for j in 0..p { ser.ww[j] = alpha[r0 + j] * mu2[r0 + j]; }

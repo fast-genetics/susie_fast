@@ -1,6 +1,6 @@
 [package]
 name = "susie_fast"
-version = "2.2.0"
+version = "2.2.1"
 edition = "2021"
 description = "SuSiE fine-mapping from summary statistics, giving the numbers susieR gives, much faster"
 license = "GPL-3.0-or-later"
@@ -11,6 +11,12 @@ rust-version = "1.89"
 rayon = "1"
 memchr = "2"
 flate2 = "1"
+fast_base = { git = "https://github.com/fast-genetics/fast_core", rev = "b2c842305e8fc00f714b610d301c663cab4bf60e" }
+fast_libm = { git = "https://github.com/fast-genetics/fast_core", rev = "b2c842305e8fc00f714b610d301c663cab4bf60e" }
+fast_rlib = { git = "https://github.com/fast-genetics/fast_core", rev = "b2c842305e8fc00f714b610d301c663cab4bf60e" }
+fast_rstats = { git = "https://github.com/fast-genetics/fast_core", rev = "b2c842305e8fc00f714b610d301c663cab4bf60e" }
+fast_tabix = { git = "https://github.com/fast-genetics/fast_core", rev = "b2c842305e8fc00f714b610d301c663cab4bf60e" }
+fast_plink2 = { git = "https://github.com/fast-genetics/fast_core", rev = "b2c842305e8fc00f714b610d301c663cab4bf60e" }
 
 [dev-dependencies]
 md-5 = "0.10"

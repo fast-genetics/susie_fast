@@ -49,7 +49,7 @@ fn fits_match_stock_susier() {
     let manifest = std::fs::read_to_string(golden.join("manifest.tsv")).unwrap();
     let tmp = std::env::temp_dir().join(format!("susie_fast_golden_{}", std::process::id()));
     // R takes exp, log and pow from the system maths library; susie_fast carries those of the
-    // reference platform (src/gmath.rs), so every number is the recorded one on every platform.
+    // reference platform (fast_core's fast_libm), so every number is the recorded one on every platform.
     // The fingerprint of selftest says so first: if it differs, the build is broken.
     let here = String::from_utf8(Command::new(env!("CARGO_BIN_EXE_susie_fast")).arg("selftest").output().unwrap().stdout).unwrap();
     let here: Vec<&str> = here.lines().filter(|l| l.starts_with("libm")).collect();

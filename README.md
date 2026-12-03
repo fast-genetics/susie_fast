@@ -174,6 +174,13 @@ are covered by 1,408 stored fits of small synthetic regions in the test suite. T
 mode was then compared with the exact mode on 2,600 regions, correction by correction. Full
 report: [docs/VALIDATION.md](docs/VALIDATION.md).
 
+These runs were made with version 2.0.0. Since version 2.2.1 the runtime under the fit (the
+maths functions, R's sums and generator, the LD matrix, the tabix reader) comes from the
+shared library [fast_core](https://github.com/fast-genetics/fast_core); for that step every
+replaced routine was compared with the library's, the 1,408 stored fits pass, and versions
+2.2.0 and 2.2.1 wrote identical tables for 63 GWAS loci
+([docs/VALIDATION.md](docs/VALIDATION.md#the-move-to-fast_core)).
+
 Behaviour of susieR that looks odd but is intended is reproduced in both modes: the purity
 of a credible set with more than 100 variants is computed on a random sample (R's generator
 is ported, so `--seed` gives what `set.seed()` gives), and a fit that reaches `max_iter` is
