@@ -70,7 +70,7 @@ jobs:
       - name: Name of the release file
         run: echo "ASSET=$TOOL-${{ matrix.platform }}${{ matrix.ext }}" >> "$GITHUB_ENV"
 
-      - name: Linux, in manylinux2014 (glibc 2.17), linked to the system maths library on purpose
+      - name: Linux, in manylinux2014 (glibc 2.17), glibc's maths functions carried in the binary
         if: runner.os == 'Linux'
         run: |
           docker run --rm -v "$PWD":/src -w /src ${{ matrix.image }} bash -euc '
