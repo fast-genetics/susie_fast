@@ -84,6 +84,50 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 
 [[package]]
+name = "fast_base"
+version = "0.7.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.7.0#1c0e43f3dbad449d18a5ee2e86c57c508198e229"
+
+[[package]]
+name = "fast_libm"
+version = "0.7.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.7.0#1c0e43f3dbad449d18a5ee2e86c57c508198e229"
+
+[[package]]
+name = "fast_plink2"
+version = "0.7.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.7.0#1c0e43f3dbad449d18a5ee2e86c57c508198e229"
+dependencies = [
+ "rayon",
+]
+
+[[package]]
+name = "fast_rlib"
+version = "0.7.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.7.0#1c0e43f3dbad449d18a5ee2e86c57c508198e229"
+dependencies = [
+ "fast_base",
+ "fast_libm",
+]
+
+[[package]]
+name = "fast_rstats"
+version = "0.7.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.7.0#1c0e43f3dbad449d18a5ee2e86c57c508198e229"
+dependencies = [
+ "fast_base",
+ "fast_libm",
+]
+
+[[package]]
+name = "fast_tabix"
+version = "0.7.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.7.0#1c0e43f3dbad449d18a5ee2e86c57c508198e229"
+dependencies = [
+ "flate2",
+]
+
+[[package]]
 name = "flate2"
 version = "1.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -158,8 +202,14 @@ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 
 [[package]]
 name = "susie_fast"
-version = "2.2.0"
+version = "2.2.1"
 dependencies = [
+ "fast_base",
+ "fast_libm",
+ "fast_plink2",
+ "fast_rlib",
+ "fast_rstats",
+ "fast_tabix",
  "flate2",
  "md-5",
  "memchr",

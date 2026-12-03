@@ -392,7 +392,7 @@ pub fn ld(argv: &[String]) -> i32 {
 }
 
 fn ld_inner(argv: &[String]) -> Result<i32, String> {
-    use crate::panel::{is_autosome, strip_chr, Panel, MAF_EPS};
+    use crate::panel::{is_autosome, strip_chr, Panel};
     let a = Args::parse(argv, &["bfile", "variants", "region", "maf", "out", "threads"], &[])?;
     a.threads()?;
     let bfile = a.get("bfile").ok_or("--bfile is required")?;
@@ -449,9 +449,9 @@ fn ld_inner(argv: &[String]) -> Result<i32, String> {
     let t_index = t0.elapsed().as_secs_f64();
     let t1 = Instant::now();
     let geno = panel.read_rows(&rows)?;
-    let keep: Vec<usize> = (0..rows.len()).filter(|&i| geno.maf(i) >= maf * (1.0 - MAF_EPS)).collect();
+    let keep: Vec<usize> = (0..rows.len()).filter(|&i| geno.passes_maf(i, maf)).collect();
     if keep.is_empty() { return Err(format!("none of the {} variants passes --maf {maf}", rows.len())); }
-    let ld = geno.ld_matrix(&keep);
+    let ld = crate::panel::ld_matrix(&geno, &keep);
     let t_matrix = t1.elapsed().as_secs_f64();
     let bytes: Vec<u8> = ld.iter().flat_map(|x| x.to_le_bytes()).collect();
     std::fs::write(format!("{out}.ld.f32"), bytes).map_err(|e| format!("cannot write: {e}"))?;
@@ -475,7 +475,7 @@ pub fn window(argv: &[String]) -> i32 {
         let (file, region) = (&argv[0], &argv[1]);
         let (chr, range) = region.rsplit_once(':').ok_or("the region must look like 1:1000-2000")?;
         let (s, e) = range.split_once('-').ok_or("the region must look like 1:1000-2000")?;
-        let index = crate::tabix::Tbi::load(file)?;
+        let index = fast_tabix::Tbi::load(file)?;
         let handle = std::fs::File::open(file).map_err(|e| format!("cannot open {file}: {e}"))?;
         let lines = index.query(&handle, chr, s.parse().map_err(|_| "bad start")?, e.parse().map_err(|_| "bad end")?)?;
         let stdout = std::io::stdout();
@@ -489,7 +489,7 @@ pub fn window(argv: &[String]) -> i32 {
 extern "C" { fn fma(x: f64, y: f64, z: f64) -> f64; }
 
 /// A fingerprint, on fixed inputs, of the floating-point functions the fit uses. exp, log and
-/// pow are the program's own (src/gmath.rs, the bits of the reference platform's maths library),
+/// pow are the program's own (fast_core's fast_libm, the bits of the reference platform's maths library),
 /// so the fingerprint is the same on every platform; a difference means a broken build.
 pub fn libm_fingerprint() -> Vec<(&'static str, u64)> {
     let mut state = 0x243f_6a88_85a3_08d3u64;
@@ -502,11 +502,11 @@ pub fn libm_fingerprint() -> Vec<(&'static str, u64)> {
         h
     };
     vec![
-        ("exp", fold(&|u| crate::gmath::exp(-745.0 * u))),
-        ("exp_small", fold(&|u| crate::gmath::exp(-30.0 + 45.0 * u))),
-        ("log", fold(&|u| crate::gmath::ln(crate::gmath::exp(-690.0 * u) * (1.0 + u)))),
-        ("log_near_1", fold(&|u| crate::gmath::ln(0.5 + u))),
-        ("pow_minus_1", fold(&|u| crate::gmath::pow_m1(1e-6 + 1e6 * u * u))),
+        ("exp", fold(&|u| fast_libm::exp(-745.0 * u))),
+        ("exp_small", fold(&|u| fast_libm::exp(-30.0 + 45.0 * u))),
+        ("log", fold(&|u| fast_libm::log(fast_libm::exp(-690.0 * u) * (1.0 + u)))),
+        ("log_near_1", fold(&|u| fast_libm::log(0.5 + u))),
+        ("pow_minus_1", fold(&|u| fast_libm::pow(1e-6 + 1e6 * u * u, -1.0))),
         ("fma", fold(&|u| unsafe { fma(u, 1.0 + u, -u * (1.0 + u)) })),
         ("sqrt", fold(&|u| (1e-12 + 1e12 * u).sqrt())),
     ]

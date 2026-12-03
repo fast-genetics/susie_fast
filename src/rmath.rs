@@ -19,13 +19,13 @@ pub fn dnorm_log(x: f64, sigma: f64, ln_sigma: f64) -> f64 {
     -(M_LN_SQRT_2PI + 0.5 * x * x + ln_sigma)
 }
 
-/// R: x^(-1)  (arithmetic.c R_pow, which defers to libm pow for finite arguments; gmath has
-/// the pow of the reference platform)
+/// R: x^(-1)  (arithmetic.c R_pow, which defers to libm pow for finite arguments; fast_libm
+/// has the pow of the reference platform)
 #[inline]
 pub fn r_pow_m1(x: f64) -> f64 {
     if x == 1.0 { return 1.0; }
     if x == 0.0 { return f64::INFINITY; }
-    if x.is_finite() { return crate::gmath::pow_m1(x); }
+    if x.is_finite() { return fast_libm::pow(x, -1.0); }
     if x.is_nan() { return x; }
     if x > 0.0 { 0.0 } else { -0.0 }
 }

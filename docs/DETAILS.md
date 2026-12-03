@@ -101,12 +101,12 @@ output depends on, and where susie_fast takes it from:
 |---|---|---|
 | The model fit, the order of every sum | susieR 0.14.2 and 0.12.35, the code path of `susie_rss()` | ported operation for operation: `src/susie.rs` |
 | Matrix products | R's reference BLAS | the same order of operations: `src/xtx.rs`, `src/simd.rs` |
-| Sums in `long double` (80 bits) | R's sums and means | `src/ld80.rs`: x87 where it exists, the same arithmetic in integers elsewhere |
-| `exp`, `log`, `pow` | the C library of the system (glibc on the reference platform) | carried: `src/gmath.rs`, the bits of glibc |
-| Distribution and helper functions | R's `dnorm`, `max`, `median`, Brent's minimiser | ported: `src/rmath.rs`, `src/brent.rs` |
-| Random numbers | R's Mersenne Twister, `set.seed()`, `sample()` | ported: `src/rrng.rs` |
-| The LD matrix | `plink2 --r-unphased` | ported: `src/panel.rs`, `src/ld80.rs` |
-| Reading the tables | tabix, `data.table::fread` (its number parsing) | own code: `src/tabix.rs`, `src/finemap.rs` |
+| Sums in `long double` (80 bits) | R's sums and means | fast_core (`fast_base::ld`): x87 where it exists, the same arithmetic in integers elsewhere |
+| `exp`, `log`, `pow` | the C library of the system (glibc on the reference platform) | carried: fast_core (`fast_libm`), the bits of glibc |
+| Distribution and helper functions | R's `dnorm`, `max`, `median`, Brent's minimiser | ported: `src/rmath.rs`, fast_core (`fast_rstats`) |
+| Random numbers | R's Mersenne Twister, `set.seed()`, `sample()` | ported: fast_core (`fast_rlib`) |
+| The LD matrix | `plink2 --r-unphased` | ported: fast_core (`fast_plink2`); `src/panel.rs` reads the fileset |
+| Reading the tables | tabix, `data.table::fread` (its number parsing) | own code: fast_core (`fast_tabix`), `src/finemap.rs` |
 
 Nothing is taken from the machine. These parts are in this repository for now; they are to
 move to the organisation's shared library, `fast_core`
