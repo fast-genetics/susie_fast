@@ -12,9 +12,10 @@ curl -L -o susie_fast https://github.com/fast-genetics/susie_fast/releases/lates
 chmod +x susie_fast && ./susie_fast selftest     # Linux x86-64, glibc 2.17 or newer, nothing else needed
 ```
 
-Other platforms, same release page: `susie_fast-aarch64-linux`, `susie_fast-arm64-macos` (M chips),
-`susie_fast-x86_64-windows.exe`. Linux x86-64 is the reference platform (`--exact` is bit-identical
-to susieR there); the others give the same numbers, bit for bit. Containers:
+Other platforms (Linux arm64, macOS on M chips, Windows): no binary is released; build from
+source with `cargo build --release` (a Rust toolchain is all it needs) and run
+`target/release/susie_fast selftest`. Linux x86-64 is the reference platform (`--exact` is
+bit-identical to susieR there); the others give the same numbers, bit for bit. Containers:
 `ghcr.io/fast-genetics/susie_fast:X.Y.Z` (Docker) and `susie_fast-X.Y.Z-x86_64.sif` on the release
 page (`apptainer run susie_fast-X.Y.Z-x86_64.sif ...`).
 
@@ -301,19 +302,19 @@ cargo test --release -- --test-threads=1     # about two minutes
   a change to a code path that affects results.
 * **CI minutes are limited** (2,000 a month while the repository is private; a macOS minute
   counts ten times, a Windows minute twice). `ci.yml` runs on Linux only, once per pull
-  request and on main. `release.yml` builds and tests all four platforms when a new version
-  reaches main, or by hand (`gh workflow run release.yml --ref <branch>`, nothing is published then); run
-  it by hand once before a release that touches platform-specific code, not on every push.
+  request and on main. `release.yml` builds and tests the Linux x86-64 binary when a new version
+  reaches main. Started by hand (`gh workflow run release.yml --ref <branch>`), it builds and tests
+  all four platforms and publishes nothing; do that once before a release that changes
+  platform-specific code of susie_fast itself (`src/simd.rs`), not for every release.
   `ci_minutes.sh` of the port-tool skill counts the billed minutes; report them at a release.
 * **Releasing.** A release is made by merging a pull request: raise `version` in
   `Cargo.toml` and write `docs/releases/vX.Y.Z.md` (what changed, and any result that
   changes) in it. A new version without its notes fails the pull request. When it is merged,
-  `release.yml` builds and tests the four platforms, tags the merge commit `vX.Y.Z`,
-  publishes the release with the notes, the binaries and their checksums, and pushes the
-  Docker image `ghcr.io/fast-genetics/susie_fast`. Nobody makes a tag by hand. Then build
-  the Apptainer image locally, from a clean checkout of the tag, and attach it:
-  `apptainer build susie_fast-X.Y.Z-x86_64.sif container/susie_fast.def`,
-  `apptainer run susie_fast-X.Y.Z-x86_64.sif selftest`, `sha256sum`, `gh release upload`.
+  `release.yml` builds and tests the Linux x86-64 binary, builds the Apptainer image and
+  runs `selftest` in it, tags the merge commit `vX.Y.Z`, publishes the release with the
+  notes, the binary, the image and their checksums, and pushes the Docker image
+  `ghcr.io/fast-genetics/susie_fast`. Nobody makes a tag or an image by hand. No binary is
+  released for the other platforms (fast-genetics/skills, issue 26).
   The container of the original is published as its recipe only (`container/original/`):
   it holds R, plink2 and some hundred conda packages under many licences, so the image is
   not put into a release unless the maintainers decide so.
