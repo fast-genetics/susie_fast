@@ -36,25 +36,30 @@ chmod +x susie_fast && ./susie_fast selftest
 
 One file, nothing else to install. That is the Linux binary for Intel or AMD processors
 (x86-64, glibc 2.17 or newer), the reference platform: its exact mode is bit-identical to
-susieR on the same machine. The other platforms have native binaries on the
-[release page](https://github.com/fast-genetics/susie_fast/releases/latest):
+susieR on the same machine. On other systems build it from source, which needs a Rust
+toolchain and a minute:
 
-| Platform | File | Against the reference |
-|---|---|---|
-| Linux, Intel or AMD | `susie_fast-x86_64-linux` | the reference |
-| Linux, ARM | `susie_fast-aarch64-linux` | identical |
-| macOS, Apple silicon (M chips) | `susie_fast-arm64-macos` | identical |
-| Windows, Intel or AMD | `susie_fast-x86_64-windows.exe` | identical |
+```bash
+git clone https://github.com/fast-genetics/susie_fast && cd susie_fast
+cargo build --release && target/release/susie_fast selftest
+```
+
+| Platform | Against the reference |
+|---|---|
+| Linux, ARM | identical |
+| macOS, Apple silicon (M chips) | identical |
+| Windows, Intel or AMD | identical |
 
 "Identical" is every number of the 1,408 bundled fits, the LD matrix and the tables of the
-batch example, tested on a machine of each kind for every release. R takes `exp`, `log`
-and `pow` from the maths library of the operating system, so susieR itself gives other
-last digits on macOS and Windows than on Linux. susie_fast carries the three functions of
-the reference platform and gives the same numbers everywhere
+batch example, last tested on a machine of each kind for version 2.2.0; since 2.2.1 a
+release is tested on Linux x86-64, and the routines the numbers rest on are tested on all
+four platforms in [fast_core](https://github.com/fast-genetics/fast_core). R takes `exp`,
+`log` and `pow` from the maths library of the operating system, so susieR itself gives
+other last digits on macOS and Windows than on Linux. susie_fast carries the three
+functions of the reference platform and gives the same numbers everywhere
 ([docs/VALIDATION.md](docs/VALIDATION.md#what-depends-on-the-machine)).
-`susie_fast selftest` checks this on your machine. On macOS, allow the downloaded file to
-run with `xattr -d com.apple.quarantine susie_fast-arm64-macos`. There is no binary for
-Intel Macs; build from source there.
+`susie_fast selftest` checks this on your machine. Releases up to 2.2.0 also hold binaries
+for Linux ARM, macOS and Windows.
 
 Containers. Docker: `docker run --rm ghcr.io/fast-genetics/susie_fast:latest --help`.
 Apptainer / Singularity: `susie_fast-X.Y.Z-x86_64.sif` on the release page, built from
