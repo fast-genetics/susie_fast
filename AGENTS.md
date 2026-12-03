@@ -298,7 +298,7 @@ cargo test --release -- --test-threads=1     # about two minutes
   request and on main. `release.yml` builds and tests all four platforms on a release tag
   or by hand (`gh workflow run release.yml --ref <branch>`, nothing is published then); run
   it by hand once before a release that touches platform-specific code, not on every push.
-  Budget: 300 billed minutes a month (`ci_minutes.sh` of the port-tool skill counts them).
+  `ci_minutes.sh` of the port-tool skill counts the billed minutes; report them at a release.
 * **Releasing.** Tag `vX.Y.Z` on a commit of main that CI has tested. `release.yml` attaches
   the binaries of the four platforms and pushes the Docker image
   `ghcr.io/fast-genetics/susie_fast`. Then build the Apptainer image locally, from a clean
