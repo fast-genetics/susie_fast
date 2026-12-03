@@ -42,28 +42,28 @@ Three pieces are ports of routines of R (https://www.r-project.org), Copyright (
 Team and The R Foundation, distributed under the GNU General Public License, version 2 or
 later:
 
-* `src/brent.rs`: `Brent_fmin` of `src/library/stats/src/optimize.c` (itself a translation of
+* in fast_core's `fast_rstats` (it was `src/brent.rs` here): `Brent_fmin` of `src/library/stats/src/optimize.c` (itself a translation of
   Richard Brent's `fmin`), which `optim(method = "Brent")` runs.
-* `src/rrng.rs`: the seeding of `set.seed()`, `sample()` with rejection sampling, and the
+* in fast_core's `fast_rlib` (it was `src/rrng.rs` here): the seeding of `set.seed()`, `sample()` with rejection sampling, and the
   Mersenne Twister generator MT19937 that R includes, Copyright (C) 1997-2002 Makoto Matsumoto
   and Takuji Nishimura.
 * `src/rmath.rs`: small pieces of R's arithmetic (the normal log density, `R_pow`, `median`).
 
 ## PLINK 2
 
-`src/panel.rs` computes the unphased correlation the way `plink2 --r-unphased` does
+fast_core's `fast_plink2` (which was `src/panel.rs` here) computes the unphased correlation the way `plink2 --r-unphased` does
 (https://www.cog-genomics.org/plink/2.0/, Chang et al. 2015, GigaScience 4:7; GPL-3.0 or
 later), with the same filters and the same rounding, so that its output is plink2's byte for
 byte.
 
 ## tabix and BGZF
 
-`src/tabix.rs` reads the BGZF and `.tbi` formats as specified in the SAM/tabix
+fast_core's `fast_tabix` (which was `src/tabix.rs` here) reads the BGZF and `.tbi` formats as specified in the SAM/tabix
 specifications of the GA4GH (https://samtools.github.io/hts-specs/).
 
 ## The GNU C Library (glibc)
 
-`src/gmath.rs` reimplements, operation for operation, `exp`, `log` and `pow` of glibc 2.39
+fast_core's `fast_libm` reimplements, operation for operation, `exp`, `log` and `pow` of glibc 2.39
 (`sysdeps/ieee754/dbl-64/e_exp.c`, `e_log.c`, `e_pow.c`) and contains the tables of
 `e_exp_data.c`, `e_log_data.c` and `e_pow_log_data.c`. These files are
 
@@ -72,7 +72,6 @@ specifications of the GA4GH (https://samtools.github.io/hts-specs/).
 and part of the GNU C Library, distributed under the GNU Lesser General Public License,
 version 2.1 or later (https://www.gnu.org/licenses/). Section 3 of that licence allows a
 copy to be placed under the GNU General Public License, version 2 or later, which is what
-is done here: `src/gmath.rs` is under the GPL, version 3 or later, like the rest of
-susie_fast. The routines were written by Szabolcs Nagy and are also published in ARM's
+is done there: `fast_libm` is under the GPL, version 3 or later, like susie_fast. The routines were written by Szabolcs Nagy and are also published in ARM's
 optimized-routines (https://github.com/ARM-software/optimized-routines) under the MIT
 licence.

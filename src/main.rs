@@ -7,19 +7,15 @@
 //!   susie_fast finemap  regions + summary statistics + panel   -> all of the above, in batch
 //!
 //! `susie_fast <command> --help` lists the options of a command.
-mod brent;
 mod cli;
 mod finemap;
-mod gmath;
 mod io;
 mod ld80;
 mod panel;
-mod pread;
 mod rmath;
 mod rrng;
 mod simd;
 mod susie;
-mod tabix;
 mod xtx;
 
 fn main() {
