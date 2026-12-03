@@ -79,6 +79,8 @@ Inputs
   `--se-col`, `--n-col`, `--phenotype-col`. **beta must be the effect of the `--alt-col`
   allele.** If the sample-size column counts alleles, add `--n-scale 0.5`. For one fixed sample
   size use `--n 12345`.
+  No p-value is read, by any command: z is beta over standard error (or the `z` given to
+  `fit`), so a p-value that the table stores as 0 loses nothing.
 * `--sumstats` may contain `{column}` placeholders filled from the region's row, for example
   `--sumstats 'gwas/{trait}_chr{chr}.tsv.gz'`. The value is used as written in the regions
   file (a region on `chr1` gives `..._chrchr1...`).
