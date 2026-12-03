@@ -120,17 +120,17 @@ susieR's last digits are not a property of susieR alone. R takes `exp`, `log` an
 the C library of the system, and matrix products from whichever BLAS it is linked to, so two
 installations of the same susieR release can disagree in the last bits. The reference of
 this repository is R on Linux x86-64 (glibc) with the reference BLAS. susie_fast sums in the
-order of the reference BLAS and carries the three functions of glibc itself
-([`src/gmath.rs`](../src/gmath.rs)), so it gives the bits of that R on every machine.
+order of the reference BLAS and carries the three functions of glibc itself (`fast_libm` of
+[fast_core](https://github.com/fast-genetics/fast_core)), so it gives the bits of that R on
+every machine.
 
-**`exp`, `log` and `pow`.** `src/gmath.rs` follows glibc's code (2.28 and newer) operation for
-operation, with a fused multiply-add in exactly the places where the compiled library has
-one; these places were read from the disassembly of the library. It was compared with the
-functions of glibc 2.35 on 3.2 billion arguments and with those of glibc 2.39 on 320
-million (any bit pattern, the ranges a fit uses, around 0 and 1, subnormal numbers): every
-result has the same bits
-(`GMATH_TEST_N=200000000 cargo test --release gmath`). The test suite repeats this with two
-million arguments per range wherever the system library is glibc 2.28 or newer, and the
+**`exp`, `log` and `pow`.** `fast_libm` follows glibc's code (2.39; the three functions are
+the same from 2.28 on) operation for operation, with a fused multiply-add in exactly the
+places where the compiled library has one; these places were read from the disassembly of
+the library. It has its own answer key and is compared with glibc 2.39 in fast_core's CI on
+every push. Until version 2.2.0 susie_fast carried its own copy of the three functions,
+which had been compared with glibc 2.35 on 3.2 billion arguments and with glibc 2.39 on 320
+million; the two copies give the same bits on 30 million arguments of every kind, and the
 1,408 stored susieR results, made with glibc 2.39, are compared in every number. (glibc
 older than 2.28 has other functions, whose results differ from these in a few arguments
 per million; R on such a system differs from the reference in the same way, susie_fast
@@ -144,8 +144,8 @@ between susie_fast and an R session elsewhere is the difference between two R se
 
 **Long-double sums.** R sums in `long double`, which has 80 bits on x86-64. susie_fast does
 these sums with the x87 unit where it can and otherwise with the same arithmetic written in
-integers (`src/ld80.rs`); the two are tested against each other on random input and gave the
-same output files on 300 real regions.
+integers (`fast_base::ld` and `f80` of fast_core); the two are tested against each other on
+random input there, and gave the same output files on 300 real regions.
 
 ### Other platforms
 
@@ -247,6 +247,42 @@ join; the default leaves that one panel variant out and says so in `message`.
 (relative 1e-16). The largest effect on a PIP was 1.1e-7, in a GWAS locus that runs to the
 iteration limit; no set changed its members. The coverage correction changes no number
 except the coverage column.
+
+## The move to fast_core
+
+Since version 2.2.1 the runtime under the fit is taken from the shared library
+[fast_core](https://github.com/fast-genetics/fast_core): `exp`, `log` and `pow` (`fast_libm`),
+the 80-bit sums and `mean` (`fast_base`, `fast_rstats`), R's generator and `sample()`
+(`fast_rlib`), `Brent_fmin` (`fast_rstats`), the LD matrix of plink2 and its `--maf` filter
+(`fast_plink2`), and the tabix reader (`fast_tabix`). Each has its own answer key against
+its original in the library. The campaign of this document was run with version 2.0.0 and
+was not run again in full. What was done for the move:
+
+* **Routine by routine**, before the old code was removed: `exp`, `log`, `pow(x, -1)` and
+  `R_pow` on 30 million arguments of every kind; sums, means, running sums, products and
+  medians on 300,000 vectors; `set.seed()`, `sample()` and `.Random.seed` for five seeds and
+  eleven sizes; the minimiser on 200,000 functions; the scaling of `fread`'s number parsing
+  on 3 million numbers. Every result has the same bits.
+* **The bundled cases**: the 1,408 stored results of stock susieR, and the tables of
+  `tests/pipeline.rs`, as before.
+* **LD**: 27 synthetic panels (3 to 20,000 people, no to very many missing calls,
+  non-founders) at `--maf 0.01` and `0`, each level of vector instructions: 81 matrices
+  byte-identical to those of plink2 2.0.0-b.1.4 (`validation/02_ld_vs_plink2.sh`).
+* **Versions 2.2.0 and 2.2.1 side by side** on the 63 loci of the four GWAS that lie on
+  chromosomes 19, 21 and 22, with the panel of 633 Europeans built as above: `finemap
+  --exact --all-variants`, the default mode, and `--exact --refine` on the 11 loci of
+  `gwas_refine`. 137 runs, 623 credible sets, 301,801 PIPs: every table is identical, the
+  timing columns apart.
+* **Time**: unchanged (the LD matrix of 5,900 variants on one and four threads and at each
+  level of vector instructions, fits of 2,950 variants, whole runs; best of 5 each).
+
+One difference between susie_fast's reading of numbers with `--number-parsing fread` and the
+library's port of `fread` (`fast_base::fread`) was found and left as it is: for a number whose
+decimal exponent is beyond 27 after its digits are counted (such as `1.5e-30`), and for an
+integer of more than 18 digits, susie_fast returns the nearest double, while `fread` scales
+by an inexact power of ten and can differ in the last bit. Betas and standard errors of
+that size do not occur in the campaign. susie_fast keeps its own reading, so no result
+changes; the question is filed in fast-genetics/skills, issue 19.
 
 ## Reproducing it
 

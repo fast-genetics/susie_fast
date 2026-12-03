@@ -47,7 +47,7 @@ fn window_reader_returns_the_window() {
     }
 }
 
-/// susie_fast carries exp, log and pow of the reference platform (src/gmath.rs), so the recorded
+/// susie_fast carries exp, log and pow of the reference platform (fast_core's fast_libm), so the recorded
 /// tables must come out the same on every platform. Checked first: the fingerprint of selftest.
 fn reference_libm() -> bool {
     let here = String::from_utf8(bin().arg("selftest").output().unwrap().stdout).unwrap();

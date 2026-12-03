@@ -109,17 +109,6 @@ dispatch!(
 dispatch!(axpy_f64, axpy_f64_body, (o: &mut [f64], line: &[f64], bj: f64, c: f64));
 
 #[inline(always)]
-fn count_bits3_body(lo: &mut [u8], hi: &mut [u8], both: &mut [u8], src: &[u8], m1: u8, m2: u8) {
-    let m3 = m1 | m2;
-    for (((l, h), b), &v) in lo.iter_mut().zip(hi.iter_mut()).zip(both.iter_mut()).zip(src.iter()) {
-        *l += (v & m1 != 0) as u8; *h += (v & m2 != 0) as u8; *b += (v & m3 == m3) as u8;
-    }
-}
-dispatch!(
-    /// per byte of src: count whether bit m1 is set, bit m2 is set, and both are
-    count_bits3, count_bits3_body, (lo: &mut [u8], hi: &mut [u8], both: &mut [u8], src: &[u8], m1: u8, m2: u8));
-
-#[inline(always)]
 fn lbf_uniform_body(lbf: &mut [f64], betahat: &[f64], dn0: &[f64], sd1: f64, ln1: f64) -> bool {
     const C: f64 = crate::rmath::M_LN_SQRT_2PI;
     let big = 2.0 * f64::MAX.sqrt();
@@ -136,48 +125,6 @@ dispatch!(
     /// formula. Returns true if some element needs dnorm's special cases (NaN, infinite or huge
     /// argument); the caller then redoes the vector element by element.
     lbf_uniform, lbf_uniform_body, (lbf: &mut [f64], betahat: &[f64], dn0: &[f64], sd1: f64, ln1: f64) -> bool);
-
-pub type DotFn = unsafe fn(&[u64], &[u64], &[u64], &[u64]) -> i64;
-
-/// sum over samples of x_a * x_b from bit-planes (het, hom): c(het&het) + 2 c(het&hom | hom&het) + 4 c(hom&hom)
-#[inline(always)]
-fn dot_body(het_a: &[u64], hom_a: &[u64], het_b: &[u64], hom_b: &[u64]) -> i64 {
-    let (mut c1, mut c2, mut c4) = (0u64, 0u64, 0u64);
-    for k in 0..het_a.len() {
-        c1 += (het_a[k] & het_b[k]).count_ones() as u64;
-        c2 += ((het_a[k] & hom_b[k]) | (hom_a[k] & het_b[k])).count_ones() as u64;
-        c4 += (hom_a[k] & hom_b[k]).count_ones() as u64;
-    }
-    (c1 + 2 * c2 + 4 * c4) as i64
-}
-unsafe fn dot_plain(a: &[u64], b: &[u64], c: &[u64], d: &[u64]) -> i64 { dot_body(a, b, c, d) }
-#[cfg(target_arch = "x86_64")]
-#[target_feature(enable = "avx2,popcnt,bmi2")]
-unsafe fn dot_avx2(a: &[u64], b: &[u64], c: &[u64], d: &[u64]) -> i64 { dot_body(a, b, c, d) }
-#[cfg(target_arch = "x86_64")]
-#[target_feature(enable = "avx512f,avx512vpopcntdq")]
-unsafe fn dot_avx512(het_a: &[u64], hom_a: &[u64], het_b: &[u64], hom_b: &[u64]) -> i64 {
-    use std::arch::x86_64::*;
-    let (mut a1, mut a2, mut a4) = (_mm512_setzero_si512(), _mm512_setzero_si512(), _mm512_setzero_si512());
-    for k in 0..het_a.len() / 8 {
-        let ha = _mm512_loadu_si512(het_a.as_ptr().add(8 * k) as *const _);
-        let oa = _mm512_loadu_si512(hom_a.as_ptr().add(8 * k) as *const _);
-        let hb = _mm512_loadu_si512(het_b.as_ptr().add(8 * k) as *const _);
-        let ob = _mm512_loadu_si512(hom_b.as_ptr().add(8 * k) as *const _);
-        a1 = _mm512_add_epi64(a1, _mm512_popcnt_epi64(_mm512_and_si512(ha, hb)));
-        a2 = _mm512_add_epi64(a2, _mm512_popcnt_epi64(_mm512_or_si512(_mm512_and_si512(ha, ob), _mm512_and_si512(oa, hb))));
-        a4 = _mm512_add_epi64(a4, _mm512_popcnt_epi64(_mm512_and_si512(oa, ob)));
-    }
-    _mm512_reduce_add_epi64(_mm512_add_epi64(a1, _mm512_add_epi64(_mm512_slli_epi64(a2, 1), _mm512_slli_epi64(a4, 2))))
-}
-
-/// The dot kernel for this CPU. Plane lengths are multiples of 8 words.
-#[cfg(target_arch = "x86_64")]
-pub fn dot_fn() -> DotFn {
-    if has_vpopcnt() { dot_avx512 } else if level() >= 2 { dot_avx2 } else { dot_plain }
-}
-#[cfg(not(target_arch = "x86_64"))]
-pub fn dot_fn() -> DotFn { dot_plain }
 
 pub fn describe() -> &'static str {
     match (level(), has_vpopcnt()) { (3, true) => "AVX-512 with VPOPCNTDQ", (3, false) => "AVX-512", (2, _) => "AVX2", _ => if cfg!(target_arch = "x86_64") { "baseline x86-64" } else if cfg!(target_arch = "aarch64") { "arm64 (NEON)" } else { "portable" } }

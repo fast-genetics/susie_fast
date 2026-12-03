@@ -134,16 +134,16 @@ struct Cfg {
     refit_l1: bool, purity_from_ld: bool, seed: u32, fread: bool, max_union: usize, mem_budget: u64,
     match_first: bool, phenotype_col_given: bool,
     headers: Mutex<HashMap<String, std::sync::Arc<Cols>>>,
-    tables: Mutex<HashMap<String, std::sync::Arc<crate::tabix::Tbi>>>,
+    tables: Mutex<HashMap<String, std::sync::Arc<fast_tabix::Tbi>>>,
 }
 
 impl Cfg {
     /// The index of a summary-statistics file, loaded once, and a handle of the file. The handle
     /// is opened per call: a run may name thousands of files, more than a process may hold open.
-    fn table(&self, file: &str) -> Result<(std::sync::Arc<crate::tabix::Tbi>, std::fs::File), String> {
+    fn table(&self, file: &str) -> Result<(std::sync::Arc<fast_tabix::Tbi>, std::fs::File), String> {
         let handle = std::fs::File::open(file).map_err(|e| format!("cannot open {file}: {e}"))?;
         if let Some(t) = self.tables.lock().unwrap().get(file) { return Ok((t.clone(), handle)); }
-        let t = std::sync::Arc::new(crate::tabix::Tbi::load(file)?);
+        let t = std::sync::Arc::new(fast_tabix::Tbi::load(file)?);
         self.tables.lock().unwrap().insert(file.to_string(), t.clone());
         Ok((t, handle))
     }
@@ -395,11 +395,11 @@ fn own_ld(r: &Region, prep: &Prep, panel: &Panel, cfg: &Cfg) -> Result<Step<(Vec
     let pv = &panel.chrs[strip_chr(r.chr)];
     let rows: Vec<u64> = prep.shared.iter().map(|x| pv[x.0].idx).collect();
     let geno = panel.read_rows(&rows)?;
-    let keep: Vec<usize> = (0..prep.shared.len()).filter(|&i| geno.maf(i) >= cfg.maf * (1.0 - crate::panel::MAF_EPS)).collect();
+    let keep: Vec<usize> = (0..prep.shared.len()).filter(|&i| geno.passes_maf(i, cfg.maf)).collect();
     if keep.len() < cfg.min_variants {
         return Ok(Step::Done(early(r, Some(prep.ss.len()), Some(prep.n_panel), "too_few_after_maf", "", &[prep.t_ss, t1.elapsed().as_secs_f64(), 0.0])));
     }
-    let ld = geno.ld_matrix(&keep);
+    let ld = crate::panel::ld_matrix(&geno, &keep);
     Ok(Step::Go((keep, ld, t1.elapsed().as_secs_f64())))
 }
 
@@ -513,9 +513,9 @@ fn run_cluster(members: &[usize], regions: &[Region], panel: &Panel, cfg: &Cfg) 
     let pv = &panel.chrs[chr];
     let rows: Vec<u64> = union.iter().map(|&i| pv[i].idx).collect();
     let geno = match panel.read_rows(&rows) { Ok(g) => g, Err(e) => { for (i, _) in &go { out.push((*i, Err(e.clone()))); } return out; } };
-    let keep_u: Vec<usize> = (0..union.len()).filter(|&i| geno.maf(i) >= cfg.maf * (1.0 - crate::panel::MAF_EPS)).collect();
+    let keep_u: Vec<usize> = (0..union.len()).filter(|&i| geno.passes_maf(i, cfg.maf)).collect();
     let k = keep_u.len();
-    let ld_u = geno.ld_matrix(&keep_u);
+    let ld_u = crate::panel::ld_matrix(&geno, &keep_u);
     drop(geno);
     // panel index -> row of the union matrix
     let row_of: HashMap<usize, usize> = keep_u.iter().enumerate().map(|(row, &u)| (union[u], row)).collect();
@@ -712,3 +712,4 @@ fn finemap_inner(argv: &[String]) -> Result<i32, String> {
     if let Some(e) = first_err { eprintln!("susie_fast finemap: some regions could not be read, first problem: {e}"); return Ok(1); }
     Ok(0)
 }
+
