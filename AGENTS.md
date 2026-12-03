@@ -304,8 +304,9 @@ cargo test --release -- --test-threads=1     # about two minutes
   counts ten times, a Windows minute twice). `ci.yml` runs on Linux only, once per pull
   request and on main. `release.yml` builds and tests the Linux x86-64 binary when a new version
   reaches main. Started by hand (`gh workflow run release.yml --ref <branch>`), it builds and tests
-  all four platforms and publishes nothing; do that once before a release that changes
-  platform-specific code of susie_fast itself (`src/simd.rs`), not for every release.
+  the Linux x86-64 binary and the Apptainer image and publishes nothing. No workflow here
+  runs on macOS, Windows or Linux arm64: the portable path beside `src/simd.rs` is tested
+  on Linux x86-64, and the shared routines on all four platforms in fast_core.
   `ci_minutes.sh` of the port-tool skill counts the billed minutes; report them at a release.
 * **Releasing.** A release is made by merging a pull request: raise `version` in
   `Cargo.toml` and write `docs/releases/vX.Y.Z.md` (what changed, and any result that
