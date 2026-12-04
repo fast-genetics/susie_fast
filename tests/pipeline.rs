@@ -318,3 +318,104 @@ fn bad_inputs_are_refused() {
     assert!(files("on", &["--all-variants"]) > files("absent2", &[]));
     let _ = std::fs::remove_dir_all(out);
 }
+
+/// One block of bgzip and a tabix index for it (`tabix -s 1 -b 2 -e 2`), written here because the tests
+/// have neither program to call. Only for a table whose rows are all on chromosome 1 at positions below
+/// 16,385: one window of the linear index, which is all the reader of `finemap` takes from the index.
+fn write_bgzip_with_index(path: &Path, text: &str) {
+    use std::io::Write;
+    let mut crc = flate2::Crc::new();
+    crc.update(text.as_bytes());
+    let mut z = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::default());
+    z.write_all(text.as_bytes()).unwrap();
+    let z = z.finish().unwrap();
+    assert!(z.len() + 26 <= 65536, "the table does not fit in one bgzip block");
+    let mut file = vec![31, 139, 8, 4, 0, 0, 0, 0, 0, 255, 6, 0, 66, 67, 2, 0]; // gzip header with the BC field
+    file.extend(((z.len() + 25) as u16).to_le_bytes());                         // block size minus one
+    file.extend(&z);
+    file.extend(crc.sum().to_le_bytes());
+    file.extend((text.len() as u32).to_le_bytes());
+    file.extend([31, 139, 8, 4, 0, 0, 0, 0, 0, 255, 6, 0, 66, 67, 2, 0, 27, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0]); // the empty block that ends a bgzip file
+    std::fs::write(path, file).unwrap();
+    let first_row = text.find('\n').unwrap() as u64 + 1; // virtual offset of the first row: block 0, behind the header
+    let mut tbi = b"TBI\x01".to_vec();
+    // one reference, generic format, columns of chromosome, start and end, comment character, no lines skipped, names
+    for v in [1i32, 0, 1, 2, 2, b'#' as i32, 0, 2] { tbi.extend(v.to_le_bytes()); }
+    tbi.extend(b"1\0");
+    tbi.extend(1i32.to_le_bytes()); tbi.extend(0u32.to_le_bytes()); tbi.extend(1i32.to_le_bytes()); // one bin, number 0, one chunk
+    tbi.extend(first_row.to_le_bytes()); tbi.extend((text.len() as u64).to_le_bytes());           // the chunk: all the rows
+    tbi.extend(1i32.to_le_bytes()); tbi.extend(first_row.to_le_bytes());                           // linear index: one window
+    let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    gz.write_all(&tbi).unwrap();
+    std::fs::write(format!("{}.tbi", path.display()), gz.finish().unwrap()).unwrap();
+}
+
+/// No command reads a p-value (AGENTS.md). A table that has a p column, with a p of 0 and one written
+/// as 1e-400 (below the smallest double, as a large study stores it), gives the files of the table
+/// without it, byte for byte: `finemap` on the bundled table of tests/data and `fit` on the bundled case01_plain,
+/// in both modes. The column sits between the standard error and the next one.
+#[test]
+fn a_p_value_column_changes_nothing() {
+    let out = tmp("pvalue");
+    // the p column of each row: zero, 1e-400, a number that rounds to the smallest double, NA, ordinary values
+    let p_values = ["0", "1e-400", "4.9e-324", "NA", "0.03", "1", "5e-8", "0", "0.5", "1e-400"];
+    let with_p = |text: &str, after: usize| -> String {
+        text.lines().enumerate().map(|(k, l)| {
+            let mut f: Vec<&str> = l.split('\t').collect();
+            f.insert(after + 1, if k == 0 { "p_value" } else { p_values[(k - 1) % p_values.len()] });
+            f.join("\t") + "\n"
+        }).collect()
+    };
+    let mut text = String::new();
+    flate2::read::MultiGzDecoder::new(std::fs::File::open(data().join("sumstats.tsv.gz")).unwrap()).read_to_string(&mut text).unwrap();
+    let table_p = with_p(&text, 5); // chr pos REF ALT beta se | p_value | N phenotype_id snp
+    write_bgzip_with_index(&out.join("sumstats_p.tsv.gz"), &table_p);
+    // the file really has the column, and the reader returns it with its values
+    let rows = bin().arg("window").arg(out.join("sumstats_p.tsv.gz")).arg("1:0-100000").output().unwrap();
+    let rows = String::from_utf8(rows.stdout).unwrap();
+    assert_eq!(rows.lines().count(), text.lines().count() - 1, "the table with the p column is read whole");
+    assert!(rows.lines().any(|l| l.split('\t').nth(6) == Some("0")) && rows.lines().any(|l| l.split('\t').nth(6) == Some("1e-400")));
+
+    let finemap = |sumstats: &Path, name: &str, mode: &str| -> Vec<String> {
+        let mut cmd = bin();
+        cmd.current_dir(data()).args(["finemap", "--regions", "regions.tsv", "--all-variants", "--threads", "1", "--bfile", "dummy", "--sumstats"]).arg(sumstats)
+            .arg("--out").arg(out.join(name));
+        if !mode.is_empty() { cmd.arg(mode); }
+        let st = cmd.output().unwrap();
+        assert!(st.status.success(), "{}", String::from_utf8_lossy(&st.stderr));
+        let t = table(&out.join(format!("{name}.regions.tsv")));
+        let keep: Vec<usize> = (0..t[0].len()).filter(|&i| !t[0][i].starts_with("seconds_")).collect(); // without the three timings
+        let regions: String = t.iter().map(|r| keep.iter().map(|&i| r[i].clone()).collect::<Vec<_>>().join("\t") + "\n").collect();
+        let vars: String = table(&out.join(format!("{name}.variants.tsv.gz"))).iter().map(|r| r.join("\t") + "\n").collect();
+        vec![std::fs::read_to_string(out.join(format!("{name}.cs.tsv"))).unwrap(), regions, vars]
+    };
+    for mode in ["", "--exact"] {
+        let (plain, with) = (finemap(&data().join("sumstats.tsv.gz"), "plain", mode), finemap(&out.join("sumstats_p.tsv.gz"), "with_p", mode));
+        assert!(!plain[0].is_empty() && plain[2].len() > 1000, "the run must fit something"); // credible sets and variants were written
+        for (k, what) in ["credible sets", "regions", "variants"].iter().enumerate() { assert_eq!(plain[k], with[k], "finemap {mode}: a p column changed the {what}"); }
+    }
+
+    // fit: beta and standard error of the 20 variants of a bundled case, as a text table
+    let case = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/case01_plain");
+    let read = |name: &str| -> Vec<f64> { std::fs::read(case.join(name)).unwrap().chunks_exact(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect() };
+    let (beta, se) = (read("bhat.f64"), read("shat.f64"));
+    let plain: String = std::iter::once("id\tbeta\tse\n".to_string()).chain((0..beta.len()).map(|k| format!("v{k}\t{:?}\t{:?}\n", beta[k], se[k]))).collect();
+    std::fs::write(out.join("fit.tsv"), &plain).unwrap();
+    std::fs::write(out.join("fit_p.tsv"), with_p(&plain, 2)).unwrap(); // id beta se | p_value
+    for mode in ["", "--exact"] {
+        let run = |table: &str, name: &str| -> Vec<String> {
+            let mut cmd = bin();
+            cmd.args(["fit", "--n", "200", "--threads", "1", "--ld-format", "f64", "--sumstats"]).arg(out.join(table)).arg("--ld").arg(case.join("ld.f64")).arg("--out").arg(out.join(name));
+            if !mode.is_empty() { cmd.arg(mode); }
+            let st = cmd.output().unwrap();
+            assert!(st.status.success(), "{}", String::from_utf8_lossy(&st.stderr));
+            // the summary without its two timings
+            let summary: String = std::fs::read_to_string(out.join(format!("{name}.summary.json"))).unwrap().lines().filter(|l| !l.contains("\"seconds_")).map(|l| l.to_string() + "\n").collect();
+            vec![summary, std::fs::read_to_string(out.join(format!("{name}.variants.tsv"))).unwrap(), std::fs::read_to_string(out.join(format!("{name}.cs.tsv"))).unwrap()]
+        };
+        let (a, b) = (run("fit.tsv", "fit_plain"), run("fit_p.tsv", "fit_with_p"));
+        assert!(a[1].len() > 500, "the run must write the variants");
+        for (k, what) in ["summary", "variants", "credible sets"].iter().enumerate() { assert_eq!(a[k], b[k], "fit {mode}: a p column changed the {what}"); }
+    }
+    let _ = std::fs::remove_dir_all(out);
+}

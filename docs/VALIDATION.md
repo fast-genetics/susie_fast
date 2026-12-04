@@ -14,6 +14,8 @@ with version 2.0.0.
   (tabix, `data.table::fread`, plink2, susieR 0.14.2) and by `susie_fast finemap --exact`:
   both fit 2,368, with the same variants in the same order, the same number of iterations,
   4,294,769 identical PIPs and 4,825 identical credible sets. The other 31 fail in both.
+* **In all.** 2,460 regions were fitted by both programs, the 92 single fits and the 2,368
+  whole runs counted separately: none differs.
 * **LD.** The matrix of `susie_fast ld` is byte-identical to the file of plink2 in 97 regions.
 * **Options and the older release.** 16 small synthetic regions under 44 configurations of
   `susie_rss()`, with susieR 0.12.35 and 0.14.2: the 1,408 stored results are part of the
@@ -97,8 +99,8 @@ The stored results were made in the container of the original
 ([`container/original/`](../container/original)) on Linux x86-64 with a current C maths
 library (glibc 2.35, 2.36 and 2.39 give the same `exp`, `log` and `pow`). On every pull
 request each of the 1,408 digests has to agree: every number of every fit, not only the
-PIPs. The same holds for the tables of the batch command that the tests compare, and for
-every platform a release is built for (see "What depends on the machine").
+PIPs. The same holds for the tables of the batch command that the tests compare. On the
+other platforms see [Other platforms](#other-platforms).
 
 | Group | Configurations |
 |---|---|
@@ -121,8 +123,9 @@ the C library of the system, and matrix products from whichever BLAS it is linke
 installations of the same susieR release can disagree in the last bits. The reference of
 this repository is R on Linux x86-64 (glibc) with the reference BLAS. susie_fast sums in the
 order of the reference BLAS and carries the three functions of glibc itself (`fast_libm` of
-[fast_core](https://github.com/fast-genetics/fast_core)), so it gives the bits of that R on
-every machine.
+[fast_core](https://github.com/fast-genetics/fast_core)), so it is built to give the bits of
+that R on every machine. What has been run on the other platforms is under
+[Other platforms](#other-platforms).
 
 **`exp`, `log` and `pow`.** `fast_libm` follows glibc's code (2.39; the three functions are
 the same from 2.28 on) operation for operation, with a fused multiply-add in exactly the
@@ -149,16 +152,35 @@ random input there, and gave the same output files on 300 real regions.
 
 ### Other platforms
 
-Linux on x86-64 is the reference platform, and everything above was measured there. The
-binaries for the other platforms are built and tested on machines of their kind, for every
-release ([`release.yml`](../.github/workflows/release.yml)): the 1,408 bundled fits, the LD
-matrix against plink2's file and the batch command on the example data.
+Linux on x86-64 is the reference platform, and everything above was measured there. A
+release holds the binary for it; on Linux arm64, macOS and Windows susie_fast is built from
+source. What is known about those platforms:
 
-| Platform | The 1,408 fits, the LD matrix, the batch tables | Long-double sums |
-|---|---|---|
-| Linux arm64 | every number identical to the reference | in software |
-| macOS, Apple silicon | every number identical to the reference | in software |
-| Windows x86-64 | every number identical to the reference | in software |
+* **Last built and tested on a machine of each kind: version 2.2.0.** The release workflow
+  of 2 December 2026 ran `cargo test --release` and `selftest` on a runner of each kind: the
+  1,408 bundled fits, the LD matrix against plink2's file and the batch command on the
+  example data.
+
+  | Platform | The 1,408 fits, the LD matrix, the batch tables (version 2.2.0) | Long-double sums |
+  |---|---|---|
+  | Linux arm64 | every number identical to the reference | in software |
+  | macOS, Apple silicon | every number identical to the reference | in software |
+  | Windows x86-64 | every number identical to the reference | in software |
+
+* **Since version 2.2.1 no workflow of this repository runs on them.** A release holds the
+  Linux x86-64 binary and the containers only (fast-genetics/skills, issue 26). The current
+  code is checked for these platforms by compiling only: `cargo check --release --tests`
+  passes for the targets `aarch64-unknown-linux-gnu`, `aarch64-apple-darwin` and
+  `x86_64-pc-windows-msvc`. Beside that, the plain path of the vector code is run on x86-64:
+  the LD matrix test of `tests/pipeline.rs` caps the instruction level with
+  `SUSIE_FAST_SIMD`, down to 1, and compares with plink2's file. The routines the numbers
+  rest on, the maths functions and the long-double sums among them, are tested on all four
+  platforms in [fast_core](https://github.com/fast-genetics/fast_core).
+* **That is weaker than running the tests there.** The identical results in the table are
+  those of version 2.2.0, before the runtime moved to fast_core
+  ([below](#the-move-to-fast_core)). For the current code they are expected on these
+  platforms and have not been measured. `selftest` and `cargo test --release` check a build
+  on the machine where it is made.
 
 Up to version 2.1.1 susie_fast called the maths library of the system, and the PIPs on macOS
 and Windows differed from the reference by up to 4.4e-8, as susieR's own do between these

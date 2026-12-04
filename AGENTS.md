@@ -15,7 +15,9 @@ chmod +x susie_fast && ./susie_fast selftest     # Linux x86-64, glibc 2.17 or n
 Other platforms (Linux arm64, macOS on M chips, Windows): no binary is released; build from
 source with `cargo build --release` (a Rust toolchain is all it needs) and run
 `target/release/susie_fast selftest`. Linux x86-64 is the reference platform (`--exact` is
-bit-identical to susieR there); the others give the same numbers, bit for bit. Containers:
+bit-identical to susieR there). On the others the numbers were bit for bit the same in the
+last run on a machine of each kind, for version 2.2.0; the current code is not tested there
+(expected the same, not measured), so run `selftest`. Containers:
 `ghcr.io/fast-genetics/susie_fast:X.Y.Z` (Docker) and `susie_fast-X.Y.Z-x86_64.sif` on the release
 page (`apptainer run susie_fast-X.Y.Z-x86_64.sif ...`).
 
@@ -81,7 +83,10 @@ Inputs
   allele.** If the sample-size column counts alleles, add `--n-scale 0.5`. For one fixed sample
   size use `--n 12345`.
   No p-value is read, by any command: z is beta over standard error (or the `z` given to
-  `fit`), so a p-value that the table stores as 0 loses nothing.
+  `fit`), so a p-value that the table stores as 0 loses nothing; the test
+  `a_p_value_column_changes_nothing` (`tests/pipeline.rs`) adds a p column, holding a 0 and a
+  1e-400, to the table of `finemap` and of `fit` (both from the bundled data) and requires the
+  same output.
 * `--sumstats` may contain `{column}` placeholders filled from the region's row, for example
   `--sumstats 'gwas/{trait}_chr{chr}.tsv.gz'`. The value is used as written in the regions
   file (a region on `chr1` gives `..._chrchr1...`).
@@ -288,7 +293,11 @@ cargo test --release -- --test-threads=1     # about two minutes
   `plot_bench.R` turn into `docs/BENCHMARKS.md` and the charts.
 * **Platforms.** Linux x86-64 is the reference: bit-identical to susieR in exact mode. macOS
   (Apple silicon), Windows x86-64 and Linux arm64 are built natively and must give the same
-  numbers, bit for bit; the tests have no tolerance. For that, `exp`, `log` and `pow(x, -1)`
+  numbers, bit for bit; the tests have no tolerance. They were last run on a machine of each
+  kind for version 2.2.0 (the release workflow of 2 December 2026). Since then no workflow
+  runs there, and the current code is checked only by compiling and by the portable paths run
+  on x86-64, which is weaker than running the tests there (`docs/VALIDATION.md`, "Other
+  platforms"). To get the same numbers, `exp`, `log` and `pow(x, -1)`
   are not taken from the system: fast_core's `fast_libm` has glibc's, with its own answer
   key. Never call `f64::exp`, `ln`, `powf` or another libm function in code that produces
   results; use `fast_libm`, and add a missing function there with its key, not here. No code
