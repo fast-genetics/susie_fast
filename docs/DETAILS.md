@@ -74,8 +74,10 @@ returns).
 
 ## Validation
 
-Every claim below was measured with the final binary of this repository; the details, the
-datasets and the scripts are in [`docs/VALIDATION.md`](VALIDATION.md).
+The campaigns below were run on public data with version 2.0.0. The 1,408 stored results are
+checked by the tests of the current version, and the move of the runtime to fast_core in 2.2.1
+was checked separately. The details, the datasets and the scripts are in
+[`docs/VALIDATION.md`](VALIDATION.md).
 
 * **Fits, bit for bit.** 92 regions (GWAS loci and eQTL genes in windows up to 4 Mb, `L`
   from 1 to 90, `refine`, APOE, the MHC, a panel that does not match the study, synthetic
@@ -108,9 +110,9 @@ output depends on, and where susie_fast takes it from:
 | The LD matrix | `plink2 --r-unphased` | ported: fast_core (`fast_plink2`); `src/panel.rs` reads the fileset |
 | Reading the tables | tabix, `data.table::fread` (its number parsing) | own code: fast_core (`fast_tabix`), `src/finemap.rs` |
 
-Nothing is taken from the machine. These parts are in this repository for now; they are to
-move to the organisation's shared library, `fast_core`
-([fast-genetics/skills, issue 19](https://github.com/fast-genetics/skills/issues/19)).
+Nothing is taken from the machine. The parts marked fast_core are the organisation's shared
+library, `fast_core` ([fast-genetics/skills, issue 19](https://github.com/fast-genetics/skills/issues/19)),
+pinned by tag in `Cargo.toml`.
 
 ### What "the same numbers" means, exactly
 
@@ -120,10 +122,12 @@ move to the organisation's shared library, `fast_core`
 * The comparison is bit for bit: every element of `alpha`, `mu`, `mu2`, `lbf_variable`, `V`,
   `KL`, `lbf`, the ELBO of every iteration, `sigma2`, the PIPs and the credible sets with their
   purity and coverage.
-* It holds against **R using its reference BLAS** (R's default when built from source, and
-  CRAN's Windows and macOS builds) on the same machine. R takes `exp`, `log` and `pow` from the
-  system maths library, and susie_fast calls the same library, so it follows the machine it
-  runs on.
+* It holds against **R on Linux x86-64 using its reference BLAS** (R's default when built from
+  source, and CRAN's Windows and macOS builds). R takes `exp`, `log` and `pow` from the maths library of the
+  system, so R on macOS or Windows gives other last digits than R on Linux. Since version 2.2.0
+  susie_fast carries the three functions of glibc, the reference platform's, and does not follow
+  the machine it runs on; up to 2.1.1 it called the system library
+  ([`docs/VALIDATION.md`](VALIDATION.md#what-depends-on-the-machine)).
 * susieR's own numbers are not bit-reproducible across installations. Two things move its last
   digits: an optimised BLAS (OpenBLAS, MKL) instead of the reference one, and another C maths
   library. On six benchmark regions, susieR 0.14.2 with OpenBLAS differed from the same
@@ -179,7 +183,11 @@ The long form, with an example on the bundled data, is in
 
 ## Limitations
 
-* x86-64 Linux only. The exact long-double arithmetic is x87; there is no ARM version.
+* One binary is released, for Linux x86-64, the reference platform. Linux arm64, macOS and
+  Windows build from source; there the long-double sums are done in software. The results
+  there were identical to the reference when last run on such machines, for version 2.2.0; the
+  current code is only compiled for them, which is weaker than running the tests
+  ([`docs/VALIDATION.md`](VALIDATION.md#other-platforms)).
 * Reference panels as PLINK1 binary filesets, autosomes only.
 * A region needs about 4 bytes x (its variants)² of memory while it is worked on, plus about
   10 bits per variant and panel sample. The batch command schedules regions so that this

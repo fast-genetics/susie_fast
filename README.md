@@ -9,9 +9,9 @@
   <a href="docs/VALIDATION.md"><img alt="validated" src="https://img.shields.io/badge/validated-2%2C460%20regions%20identical-1baf7a"></a>
 </p>
 
-| 24× | 15× | 4.5× | 0 of 2,460 | 1 file |
-|:---:|:---:|:---:|:---:|:---:|
-| less CPU time than `susie_rss()` for the model fit | less CPU time than a typical pipeline, summary statistics to credible sets | less memory (800 GWAS loci: 3.3 GB instead of 15 GB) | regions differ from susieR 0.14.2 | no dependencies; Linux, macOS, Windows |
+| 24× | 0 of 2,460 | 1 file |
+|:---:|:---:|:---:|
+| less CPU time than `susie_rss()` for the model fit | regions differ from susieR 0.14.2 | no dependencies; Linux, macOS, Windows |
 
 susie_fast is a rewrite of susieR's summary-statistics fit in Rust, together with the work
 around it: reading the summary statistics, matching them to a reference panel and computing
@@ -44,22 +44,26 @@ git clone https://github.com/fast-genetics/susie_fast && cd susie_fast
 cargo build --release && target/release/susie_fast selftest
 ```
 
-| Platform | Against the reference |
+| System | Results |
 |---|---|
-| Linux, ARM | identical |
-| macOS, Apple silicon (M chips) | identical |
-| Windows, Intel or AMD | identical |
+| Linux, arm64 | identical to the reference for version 2.2.0 (run on 2 December 2026) |
+| macOS on Apple silicon | identical to the reference for version 2.2.0 (run on 2 December 2026) |
+| Windows, x86-64 | identical to the reference for version 2.2.0 (run on 2 December 2026) |
 
 "Identical" is every number of the 1,408 bundled fits, the LD matrix and the tables of the
-batch example, last tested on a machine of each kind for version 2.2.0; since 2.2.1 a
-release is tested on Linux x86-64, and the routines the numbers rest on are tested on all
-four platforms in [fast_core](https://github.com/fast-genetics/fast_core). R takes `exp`,
-`log` and `pow` from the maths library of the operating system, so susieR itself gives
-other last digits on macOS and Windows than on Linux. susie_fast carries the three
-functions of the reference platform and gives the same numbers everywhere
-([docs/VALIDATION.md](docs/VALIDATION.md#what-depends-on-the-machine)).
-`susie_fast selftest` checks this on your machine. Releases up to 2.2.0 also hold binaries
-for Linux ARM, macOS and Windows.
+batch example, as run on a machine of each kind for version 2.2.0, the last version built and
+tested there. Since 2.2.1 no workflow runs on these systems: a release is tested on Linux
+x86-64, the code is only compiled for the other three targets, and the routines the numbers
+rest on are tested on all four platforms in
+[fast_core](https://github.com/fast-genetics/fast_core). For the current code, identical
+results are expected there and have not been measured, which is weaker than running the tests
+([docs/VALIDATION.md](docs/VALIDATION.md#other-platforms)). R takes `exp`, `log` and `pow`
+from the maths library of the operating system, so susieR itself gives other last digits on
+macOS and Windows than on Linux. susie_fast carries the three functions of the reference
+platform, and the runs of 2.2.0 gave the same numbers on all four platforms
+([docs/VALIDATION.md](docs/VALIDATION.md#what-depends-on-the-machine)). `susie_fast selftest`
+checks a build on your machine. Releases up to 2.2.0 also hold binaries for Linux ARM, macOS
+and Windows.
 
 Containers. Docker: `docker run --rm ghcr.io/fast-genetics/susie_fast:latest --help`.
 Apptainer / Singularity: `susie_fast-X.Y.Z-x86_64.sif` on the release page, built from
