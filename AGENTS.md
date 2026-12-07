@@ -309,8 +309,7 @@ cargo test --release -- --test-threads=1     # about two minutes
 * **The shared library.** A routine of R, of glibc, of plink2 or of tabix that is missing is
   added to fast_core with its answer key, not written here. Raising the tag of fast_core is
   a change to a code path that affects results.
-* **CI minutes are limited** (2,000 a month while the repository is private; a macOS minute
-  counts ten times, a Windows minute twice). `ci.yml` runs on Linux only, once per pull
+* **CI minutes:** no budget; keep runs short all the same. `ci.yml` runs on Linux only, once per pull
   request and on main. `release.yml` builds and tests the Linux x86-64 binary when a new version
   reaches main. Started by hand (`gh workflow run release.yml --ref <branch>`), it builds and tests
   the Linux x86-64 binary and the Apptainer image and publishes nothing. No workflow here
@@ -332,7 +331,7 @@ cargo test --release -- --test-threads=1     # about two minutes
 
 ## What must never be written here
 
-This repository is public, or will be made public with its whole history at once: every
+This repository is public, with its whole history: every
 commit of every branch, commit messages, branch names, release files, container images, CI
 logs, and the text of issues, pull requests and their comments. A session that has worked on
 a cluster or with private data knows things that must not arrive here. Before every commit,
