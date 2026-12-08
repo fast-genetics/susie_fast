@@ -317,17 +317,7 @@ Stephens. Please cite their papers:
   "Sum of Single Effects" model](https://doi.org/10.1371/journal.pgen.1010299). *PLoS Genetics*
   18:e1010299.
 
-If susie_fast computed the LD matrices from a panel, it did so as `plink2 --r-unphased` does;
-then cite PLINK 2 too:
-
-* Chang CC, Chow CC, Tellier LCAM, Vattikuti S, Purcell SM, Lee JJ (2015). [Second-generation
-  PLINK: rising to the challenge of larger and richer datasets](https://doi.org/10.1186/s13742-015-0047-8).
-  *GigaScience* 4:7.
-
-In your methods, also say that you used susie_fast, which version, and whether you ran it
-with `--exact`. A sentence to copy; change the version to the one you ran
-(`susie_fast --version`), and the susieR version to 0.12.35 if you used
-`--susier-version 0.12.35`.
+A sentence to copy if you have used susie_fast:
 
 **With `--exact`:**
 
