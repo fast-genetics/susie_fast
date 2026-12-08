@@ -294,14 +294,6 @@ many effects (`L` above 30), and with thousands of regions.
 | Other code followed | R (GPL-2.0 or later): Brent's minimiser, the seeding of `set.seed()`, `sample()` and the Mersenne Twister. PLINK 2 (GPL-3.0 or later): the unphased correlation of `--r-unphased`. Notices in [THIRD_PARTY.md](THIRD_PARTY.md) |
 | Licence of susie_fast | GPL-3.0-or-later |
 
-The method is SuSiE by Gao Wang, Abhishek Sarkar, Peter Carbonetto, Yuxin Zou and Matthew
-Stephens; please cite their papers, not this repository:
-
-* Wang G, Sarkar A, Carbonetto P, Stephens M (2020). A simple new approach to variable selection
-  in regression, with application to genetic fine mapping. *JRSS B* 82:1273-1300.
-* Zou Y, Carbonetto P, Wang G, Stephens M (2022). Fine-mapping from summary data with the "Sum
-  of Single Effects" model. *PLoS Genetics* 18:e1010299.
-
 ## More
 
 - [AGENTS.md](AGENTS.md): every command and option, compact, for people, scripts and AI agents, and how to work on this repository
@@ -312,3 +304,25 @@ Stephens; please cite their papers, not this repository:
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to report a result that differs from the original, and how to contribute
 
 Written by Claude (Anthropic's AI model) under the direction of nickhir.
+
+## How to cite
+
+SuSiE is the work of Gao Wang, Abhishek Sarkar, Peter Carbonetto, Yuxin Zou and Matthew
+Stephens. Please cite their papers:
+
+* Wang G, Sarkar A, Carbonetto P, Stephens M (2020). [A simple new approach to variable
+  selection in regression, with application to genetic fine mapping](https://doi.org/10.1111/rssb.12388).
+  *JRSS B* 82:1273-1300.
+* Zou Y, Carbonetto P, Wang G, Stephens M (2022). [Fine-mapping from summary data with the
+  "Sum of Single Effects" model](https://doi.org/10.1371/journal.pgen.1010299). *PLoS Genetics*
+  18:e1010299.
+
+A sentence to copy if you have used susie_fast:
+
+**With `--exact`:**
+
+> Fine-mapping was performed with SuSiE ([Wang et al., 2020](https://doi.org/10.1111/rssb.12388); [Zou et al., 2022](https://doi.org/10.1371/journal.pgen.1010299)) using susie_fast v2.2.1, a reimplementation of `susieR::susie_rss()` that, run with `--exact` as here, reproduces the results of susieR 0.14.2 exactly.
+
+**Without `--exact` (the default mode):**
+
+> Fine-mapping was performed with SuSiE ([Wang et al., 2020](https://doi.org/10.1111/rssb.12388); [Zou et al., 2022](https://doi.org/10.1371/journal.pgen.1010299)) using susie_fast v2.2.1, a reimplementation of `susieR::susie_rss()` that, in the default mode used here, gives the results of susieR 0.14.2 apart from three documented corrections: summary statistics are matched to panel variants on both alleles, each credible set reports its own coverage, and decimal numbers are read exactly.
