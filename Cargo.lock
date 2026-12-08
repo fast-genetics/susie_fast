@@ -95,8 +95,8 @@ source = "git+https://github.com/fast-genetics/fast_core?tag=v0.7.0#1c0e43f3dbad
 
 [[package]]
 name = "fast_plink2"
-version = "0.7.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.7.0#1c0e43f3dbad449d18a5ee2e86c57c508198e229"
+version = "0.1.0"
+source = "git+https://github.com/fast-genetics/plink_fast?tag=v0.1.0#2e4f821232bedf4cb73f52a1a2f164460631a188"
 dependencies = [
  "rayon",
 ]

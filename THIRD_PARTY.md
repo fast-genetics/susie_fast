@@ -51,7 +51,7 @@ later:
 
 ## PLINK 2
 
-fast_core's `fast_plink2` (which was `src/panel.rs` here) computes the unphased correlation the way `plink2 --r-unphased` does
+plink_fast's `fast_plink2` (which was `src/panel.rs` here) computes the unphased correlation the way `plink2 --r-unphased` does
 (https://www.cog-genomics.org/plink/2.0/, Chang et al. 2015, GigaScience 4:7; GPL-3.0 or
 later), with the same filters and the same rounding, so that its output is plink2's byte for
 byte.
