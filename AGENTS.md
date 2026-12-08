@@ -5,6 +5,31 @@
 default with three errors of the original pipeline corrected, see "The two modes"). Use it
 when many regions have to be fine-mapped; for a handful, plain susieR is fine.
 
+## What of the original is here, and what is not
+
+susie_fast is not all of susieR. It covers fine-mapping from summary statistics, from the LD
+matrix to the credible sets.
+
+| Here | As |
+|---|---|
+| `susie_rss()` of susieR 0.14.2 and 0.12.35, with its model options, the credible sets and `refine` | `fit`, `finemap`, `susie_fast_rss()` |
+| The LD matrix of `plink2 --r-unphased` and its `--maf` filter, from a PLINK1 fileset | `ld`, `finemap` |
+| The pipeline around them (a window of a tabix-indexed table, matching to the panel, many regions) | `finemap` |
+
+| Not here | Why |
+|---|---|
+| `susie()` on individual-level data | another code path of susieR, with an answer key of its own to build |
+| Every other function of susieR (`susie_suff_stat()`, the trend filter and the rest) | not ported so far |
+| The plotting functions | presentation |
+| The development version 2.0.0 of susieR | an unreleased rewrite; a released version can be added beside the two that are covered |
+| Panels that are not PLINK1 binary filesets (VCF, PGEN) | other readers, each with cases of its own |
+| The sex chromosomes | other dosage rules, with cases of their own |
+
+To have a part added, look first whether it is listed here, then propose it in an issue of
+[fast-genetics/skills](https://github.com/fast-genetics/skills/issues) that names this tool: a part
+of susieR is added to this tool, not made as a new one. The method is the
+[`extend-tool` skill](https://github.com/fast-genetics/skills/blob/main/plugins/fast-genetics/skills/extend-tool/SKILL.md).
+
 ## Get it
 
 ```bash

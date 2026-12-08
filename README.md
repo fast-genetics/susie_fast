@@ -20,6 +20,8 @@ so the output is the same.
 
 For a handful of regions, use susieR. This tool is for thousands and more.
 
+It covers `susie_rss()` and the LD matrix, not all of susieR: [what is here and what is not](AGENTS.md#what-of-the-original-is-here-and-what-is-not).
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/speedup-dark.svg">
   <img alt="susie_fast needs 24 times less CPU time than susieR for the model fit and 15 times less than a typical pipeline for a whole run" src="docs/img/speedup-light.svg" width="760">
