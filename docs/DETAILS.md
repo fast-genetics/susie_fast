@@ -107,7 +107,7 @@ output depends on, and where susie_fast takes it from:
 | `exp`, `log`, `pow` | the C library of the system (glibc on the reference platform) | carried: fast_core (`fast_libm`), the bits of glibc |
 | Distribution and helper functions | R's `dnorm`, `max`, `median`, Brent's minimiser | ported: `src/rmath.rs`, fast_core (`fast_rstats`) |
 | Random numbers | R's Mersenne Twister, `set.seed()`, `sample()` | ported: fast_core (`fast_rlib`) |
-| The LD matrix | `plink2 --r-unphased` | ported: fast_core (`fast_plink2`); `src/panel.rs` reads the fileset |
+| The LD matrix | `plink2 --r-unphased` | ported: plink_fast (`fast_plink2`); `src/panel.rs` reads the fileset |
 | Reading the tables | tabix, `data.table::fread` (its number parsing) | own code: fast_core (`fast_tabix`), `src/finemap.rs` |
 
 Nothing is taken from the machine. The parts marked fast_core are the organisation's shared

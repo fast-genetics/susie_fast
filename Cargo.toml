@@ -16,7 +16,7 @@ fast_libm = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.7.0"
 fast_rlib = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.7.0" }
 fast_rstats = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.7.0" }
 fast_tabix = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.7.0" }
-fast_plink2 = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.7.0" }
+fast_plink2 = { git = "https://github.com/fast-genetics/plink_fast", tag = "v0.1.0" }
 
 [dev-dependencies]
 md-5 = "0.10"

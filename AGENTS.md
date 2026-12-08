@@ -281,10 +281,11 @@ cargo test --release -- --test-threads=1     # about two minutes
 | `src/susie.rs` | the fit: `susie_rss()` of susieR, operation for operation, and the credible sets |
 | `src/xtx.rs`, `src/simd.rs` | the matrix products in the summation order of R's reference BLAS; the vector code |
 | `src/ld80.rs`, `src/rmath.rs`, `src/rrng.rs` | R's long-double sums, its maths helpers, `set.seed()` and `sample()`: thin calls into fast_core |
-| `src/panel.rs` | reading a PLINK fileset; the LD matrix of `plink2 --r-unphased` is fast_core's `fast_plink2` |
+| `src/panel.rs` | reading a PLINK fileset; the LD matrix of `plink2 --r-unphased` is plink_fast's `fast_plink2` |
 | `src/finemap.rs`, `src/io.rs` | the batch command: reading summary statistics, matching to the panel, scheduling, output tables |
 | `src/cli.rs` | options, help texts, `fit`, `ld`, `selftest` |
-| [fast_core](https://github.com/fast-genetics/fast_core), pinned by tag in `Cargo.toml` | glibc's `exp`, `log` and `pow` (`fast_libm`), 80-bit arithmetic (`fast_base`), R's generator and `R_pow` (`fast_rlib`), `Brent_fmin` and `mean` (`fast_rstats`), the tabix reader (`fast_tabix`), plink2's LD matrix and `--maf` filter (`fast_plink2`), each with its own answer key |
+| [fast_core](https://github.com/fast-genetics/fast_core), pinned by tag in `Cargo.toml` | glibc's `exp`, `log` and `pow` (`fast_libm`), 80-bit arithmetic (`fast_base`), R's generator and `R_pow` (`fast_rlib`), `Brent_fmin` and `mean` (`fast_rstats`), the tabix reader (`fast_tabix`), each with its own answer key |
+| [plink_fast](https://github.com/fast-genetics/plink_fast), pinned by tag in `Cargo.toml` | plink2's LD matrix and `--maf` filter (`fast_plink2`), with its own answer key; the crate was in fast_core up to its 0.12.0 and is the same code |
 | `r/susie_fast.R` | `susie_fast_rss()` for R users |
 | `validation/` | the campaign against stock susieR; `validation/bench/` the benchmarks on public data |
 | `docs/` | `VALIDATION.md`, `BENCHMARKS.md`, `SUSIE_NOTES.md` (errors of the original), `DETAILS.md`, charts in `img/` |
