@@ -292,10 +292,16 @@ cargo test --release -- --test-threads=1     # about two minutes
 
 ## Rules for a change
 
-* A change to a code path that affects results (anything in the first five rows of the table,
-  and the tag of fast_core) comes with the validation rerun: the bundled cases, and the public campaign of
+* A change to a code path that affects results (anything in the first five rows of the table)
+  comes with the validation rerun: the bundled cases, and the public campaign of
   [`docs/VALIDATION.md`](docs/VALIDATION.md#reproducing-the-public-part). `--exact` must stay
   bit-identical to stock susieR with the reference BLAS.
+* **Raising the tag of a shared crate** (`fast_core`, `plink_fast`) is not a change to a code path that affects
+  results: a released routine there never changes a bit, and that repository's CI holds it
+  to that. It comes with the bundled key (`cargo test --release -- --test-threads=1`), which CI runs on the pull request, and
+  with nothing more; the public campaign is for changes to the code of this repository.
+  The pull request is opened by the crate's release, and says whether a routine used here
+  was rewritten: then see [CONTRIBUTING.md, "Raising a pin"](https://github.com/fast-genetics/skills/blob/main/CONTRIBUTING.md#raising-a-pin).
 * The order of floating-point operations is part of the result. Do not reorder sums, replace
   a division by a multiplication, or link a BLAS.
 * **Adding a correction** (an error of the original that the default mode should fix): give
@@ -333,8 +339,7 @@ cargo test --release -- --test-threads=1     # about two minutes
   Check the other targets before pushing: `cargo check --release --tests --target aarch64-apple-darwin`
   (and `x86_64-pc-windows-msvc`, `aarch64-unknown-linux-gnu`), after `rustup target add`.
 * **The shared library.** A routine of R, of glibc, of plink2 or of tabix that is missing is
-  added to fast_core with its answer key, not written here. Raising the tag of fast_core is
-  a change to a code path that affects results.
+  added to fast_core with its answer key, not written here.
 * **CI minutes:** no budget; keep runs short all the same. `ci.yml` runs on Linux only, once per pull
   request and on main. `release.yml` builds and tests the Linux x86-64 binary when a new version
   reaches main. Started by hand (`gh workflow run release.yml --ref <branch>`), it builds and tests
