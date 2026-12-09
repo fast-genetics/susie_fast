@@ -57,7 +57,8 @@ batch example, as run on a machine of each kind for version 2.2.0, the last vers
 tested there. Since 2.2.1 no workflow runs on these systems: a release is tested on Linux
 x86-64, the code is only compiled for the other three targets, and the routines the numbers
 rest on are tested on all four platforms in
-[fast_core](https://github.com/fast-genetics/fast_core). For the current code, identical
+[fast_core](https://github.com/fast-genetics/fast_core) and
+[plink_fast](https://github.com/fast-genetics/plink_fast). For the current code, identical
 results are expected there and have not been measured, which is weaker than running the tests
 ([docs/VALIDATION.md](docs/VALIDATION.md#other-platforms)). R takes `exp`, `log` and `pow`
 from the maths library of the operating system, so susieR itself gives other last digits on
