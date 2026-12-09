@@ -85,26 +85,26 @@ checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 
 [[package]]
 name = "fast_base"
-version = "0.7.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.7.0#1c0e43f3dbad449d18a5ee2e86c57c508198e229"
+version = "0.14.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
 
 [[package]]
 name = "fast_libm"
-version = "0.7.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.7.0#1c0e43f3dbad449d18a5ee2e86c57c508198e229"
+version = "0.14.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
 
 [[package]]
 name = "fast_plink2"
-version = "0.1.0"
-source = "git+https://github.com/fast-genetics/plink_fast?tag=v0.1.0#2e4f821232bedf4cb73f52a1a2f164460631a188"
+version = "0.3.0"
+source = "git+https://github.com/fast-genetics/plink_fast?tag=v0.3.0#8478ad283f028ddffe84b839f166d7866fcff65c"
 dependencies = [
  "rayon",
 ]
 
 [[package]]
 name = "fast_rlib"
-version = "0.7.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.7.0#1c0e43f3dbad449d18a5ee2e86c57c508198e229"
+version = "0.14.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
 dependencies = [
  "fast_base",
  "fast_libm",
@@ -112,17 +112,18 @@ dependencies = [
 
 [[package]]
 name = "fast_rstats"
-version = "0.7.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.7.0#1c0e43f3dbad449d18a5ee2e86c57c508198e229"
+version = "0.14.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
 dependencies = [
  "fast_base",
  "fast_libm",
+ "flate2",
 ]
 
 [[package]]
 name = "fast_tabix"
-version = "0.7.0"
-source = "git+https://github.com/fast-genetics/fast_core?tag=v0.7.0#1c0e43f3dbad449d18a5ee2e86c57c508198e229"
+version = "0.14.0"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.14.0#e59cd59e18dba3476424785f23b7917b6b5a7f74"
 dependencies = [
  "flate2",
 ]
