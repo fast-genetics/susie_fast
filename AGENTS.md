@@ -345,7 +345,8 @@ cargo test --release -- --test-threads=1     # about two minutes
   reaches main. Started by hand (`gh workflow run release.yml --ref <branch>`), it builds and tests
   the Linux x86-64 binary and the Apptainer image and publishes nothing. No workflow here
   runs on macOS, Windows or Linux arm64: the portable path beside `src/simd.rs` is tested
-  on Linux x86-64, and the shared routines on all four platforms in fast_core.
+  on Linux x86-64, and the shared routines on all four platforms in fast_core
+  and, for plink2's LD matrix, in plink_fast.
   `ci_minutes.sh` of the port-tool skill counts the billed minutes; report them at a release.
 * **Releasing.** A release is made by merging a pull request: raise `version` in
   `Cargo.toml` and write `docs/releases/vX.Y.Z.md` (what changed, and any result that
