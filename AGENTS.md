@@ -325,7 +325,10 @@ cargo test --release -- --test-threads=1     # about two minutes
   write to the log or the region's `message` when it changed a result; add a test to
   `tests/pipeline.rs`; count on the public regions how often it changes a result
   (`validation/bench/compare_modes.R`); describe it in `docs/SUSIE_NOTES.md` with the
-  original's source line and an example, and in the README's folded section.
+  original's source line and an example, and in the README's folded section. Every error
+  written down in `docs/SUSIE_NOTES.md`, corrected or not, gets its **Upstream:** line there
+  (report it to susieR's maintainers or not, and why), by the rule of the `port-tool` skill,
+  step 7; no agent files a report on its own.
 * **Adding a speed-up** that changes no result: show that the bundled cases and the public
   campaign are still bit-identical. A speed-up that changes a discrete result is not accepted.
 * **Adding a bundled case:** add the region to `validation/synthetic_regions.R`, then run
