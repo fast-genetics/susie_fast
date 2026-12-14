@@ -167,6 +167,20 @@ susie_fast fit --sumstats region.tsv --ld region.ld.f32 --n 50000 --out results/
   refer to the same alleles as the z-scores. In the matrix of `susie_fast ld` and of plink2 the
   correlation is between counts of the first allele of the panel's variant file (column 5),
   so each z must be the effect of that allele.
+* A text matrix (tab, comma or blank separated, `.gz` allowed; the first line decides the
+  separator, a comma inside a tab- or blank-separated file is refused, never read as a decimal
+  point) has p lines, or p + 1 with a header line, and rows of p fields, or p + 1 with a row name
+  first (a header then has p fields, or p + 1 with a corner cell). The layout is decided from
+  these counts, not from what the first line looks like, so R `write.table`, `write.csv`,
+  `fwrite`, pandas `to_csv` and `plink2 --r-unphased square` text all read, with text or numeric
+  labels; anything else is refused and the message names the file and the cause.
+  **Labels are compared with the `id` column of the z table (`--id-col`)**: in the default mode a
+  matrix whose labels are the same ids in another order is reordered by name (a `Note:` line on
+  stderr says so), labels that are other names stop the run; with `--exact` the matrix is read
+  by position as susieR would, and labels showing another order stop the run. Labels that only
+  number the variants (V1..Vp, 1..p, 0..p-1, or numbers when the ids are names) are not
+  compared. **If the z table has no id column, labels cannot be compared and the matrix is read by
+  position, in the order of the table.** Binary and `.npy` matrices have no labels.
 * Writes `PREFIX.summary.json` (converged, niter, ELBO, ...), `PREFIX.variants.tsv` (PIP per
   variant) and `PREFIX.cs.tsv`. `--full` adds the alpha, mu, mu2 and lbf_variable matrices.
 * Exit status 3 means susieR itself would have stopped with an error on this input; the message
@@ -271,6 +285,7 @@ cargo test --release -- --test-threads=1     # about two minutes
   both susieR versions) with `--exact` and compares a digest of the output with the stored
   result of stock susieR (`manifest.tsv`). It needs no R.
 * `tests/pipeline.rs` runs `finemap`, `ld` and the switches of the two modes on `tests/data`.
+* `tests/text_ld.rs` reads one small matrix in every ordinary text layout (header, row names, text or numeric labels, three separators) and checks each either fits as the plain file does or is refused with the cause; and the label rules (reordered by name, `--exact` stops).
 * CI (`.github/workflows/ci.yml`) runs the build, `selftest` and both test files on every
   push and pull request.
 
@@ -282,7 +297,7 @@ cargo test --release -- --test-threads=1     # about two minutes
 | `src/xtx.rs`, `src/simd.rs` | the matrix products in the summation order of R's reference BLAS; the vector code |
 | `src/ld80.rs`, `src/rmath.rs`, `src/rrng.rs` | R's long-double sums, its maths helpers, `set.seed()` and `sample()`: thin calls into fast_core |
 | `src/panel.rs` | reading a PLINK fileset; the LD matrix of `plink2 --r-unphased` is plink_fast's `fast_plink2` |
-| `src/finemap.rs`, `src/io.rs` | the batch command: reading summary statistics, matching to the panel, scheduling, output tables |
+| `src/finemap.rs`, `src/io.rs` | the batch command: reading summary statistics, matching to the panel, scheduling, output tables; `io.rs` also reads the text LD matrix of `fit` (layout and labels) |
 | `src/cli.rs` | options, help texts, `fit`, `ld`, `selftest` |
 | [fast_core](https://github.com/fast-genetics/fast_core), pinned by tag in `Cargo.toml` | glibc's `exp`, `log` and `pow` (`fast_libm`), 80-bit arithmetic (`fast_base`), R's generator and `R_pow` (`fast_rlib`), `Brent_fmin` and `mean` (`fast_rstats`), the tabix reader (`fast_tabix`), each with its own answer key |
 | [plink_fast](https://github.com/fast-genetics/plink_fast), pinned by tag in `Cargo.toml` | plink2's LD matrix and `--maf` filter (`fast_plink2`), with its own answer key; the crate was in fast_core up to its 0.12.0 and is the same code |

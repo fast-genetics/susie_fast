@@ -45,6 +45,7 @@ fn parse_token(t: &str) -> Option<f64> {
         "NA" | "NaN" | "nan" | "" => Some(f64::NAN),
         "Inf" | "inf" => Some(f64::INFINITY),
         "-Inf" | "-inf" => Some(f64::NEG_INFINITY),
+        "-nan" | "-NaN" => Some(f64::NAN),
         _ if PARSE_AS_R.load(std::sync::atomic::Ordering::Relaxed) => { let v = crate::finemap::parse_fread(t); if v.is_nan() { None } else { Some(v) } }
         _ => t.parse::<f64>().ok(),
     }
@@ -52,9 +53,9 @@ fn parse_token(t: &str) -> Option<f64> {
 
 /// The LD matrix, p x p, row-major. Formats: raw little-endian float32 or float64 (what
 /// `plink2 --r-unphased square bin4` / `bin8` write), NumPy .npy (float32 or float64), or a text
-/// matrix (whitespace-, tab- or comma-separated, optionally gzipped, optional header row and
-/// row-name column). `format` is "auto", "f32", "f64", "npy" or "text".
-pub fn read_ld(path: &str, p: usize, format: &str) -> Result<LdStore, String> {
+/// matrix (whitespace-, tab- or comma-separated, optionally gzipped, optional header line and
+/// row-name column, see `read_text_matrix`). `format` is "auto", "f32", "f64", "npy" or "text".
+pub fn read_ld(path: &str, p: usize, format: &str, names: &LdNames) -> Result<LdStore, String> {
     let size = std::fs::metadata(path).map_err(|e| format!("cannot read {path}: {e}"))?.len() as usize;
     let fmt = match format {
         "auto" => {
@@ -83,28 +84,110 @@ pub fn read_ld(path: &str, p: usize, format: &str) -> Result<LdStore, String> {
             LdStore::F64(read_f64s(path)?)
         }
         "npy" => read_npy(path, p)?,
-        "text" => {
-            let text = read_text(path)?;
-            let mut vals: Vec<f64> = Vec::with_capacity(p * p);
-            let mut first = true;
-            for line in text.lines() {
-                let toks: Vec<&str> = line.split(|c: char| c == '\t' || c == ',' || c == ' ').filter(|t| !t.is_empty()).collect();
-                if toks.is_empty() { continue; }
-                let nums: Vec<Option<f64>> = toks.iter().map(|t| parse_token(t.trim_matches('"'))).collect();
-                if first {
-                    first = false;
-                    if nums.iter().any(|x| x.is_none()) { continue; } // header row
-                }
-                let row: &[Option<f64>] = if nums.len() == p + 1 { &nums[1..] } else { &nums };
-                if row.len() != p { return Err(format!("{path}: a row has {} values, expected {p}", row.len())); }
-                for x in row { vals.push(x.ok_or_else(|| format!("{path}: non-numeric entry"))?); }
-            }
-            if vals.len() != p * p { return Err(format!("{path}: found {} values, expected {p} x {p}", vals.len())); }
-            LdStore::F64(vals)
-        }
+        "text" => read_text_matrix(path, p, names)?,
         f => return Err(format!("unknown LD format '{f}'")),
     };
     Ok(demote(store))
+}
+
+/// What a text LD matrix is compared with: the variant ids of the z table (None when the table
+/// has none, then labels in the matrix cannot be compared and the order is the table's) and
+/// whether the exact mode reads by position.
+pub struct LdNames<'a> { pub ids: Option<&'a [String]>, pub exact: bool }
+
+fn split_fields(line: &str, delim: char) -> Vec<String> {
+    let mut f: Vec<String> = if delim == ' ' { line.split_whitespace().map(|t| t.to_string()).collect() }
+                              else { line.trim_end_matches('\r').split(delim).map(|t| t.to_string()).collect() };
+    for t in f.iter_mut() { *t = t.trim().trim_matches('"').to_string(); }
+    if delim != ' ' { while f.len() > 1 && f.last().map_or(false, |t| t.is_empty()) { f.pop(); } }   // a trailing separator (plink 1.9)
+    f
+}
+
+/// Labels that only number the rows or columns (R's V1..Vp, 1..p, pandas' 0..p-1, positions
+/// when the ids are names): not names of variants, so there is nothing to compare.
+fn generic_labels(l: &[String]) -> bool {
+    let p = l.len();
+    (0..2).any(|base| l.iter().enumerate().all(|(i, t)| *t == (i + base).to_string()))
+        || l.iter().enumerate().all(|(i, t)| *t == format!("V{}", i + 1) || *t == format!("X{}", i + 1)) && p > 0
+}
+
+/// The permutation to apply, or an error, when the labels of one axis are compared with the ids.
+/// Ok(None): read by position (identical order, or nothing to compare).
+fn label_order(path: &str, axis: &str, labels: &[String], names: &LdNames) -> Result<Option<Vec<usize>>, String> {
+    let ids = match names.ids { Some(i) => i, None => return Ok(None) };
+    if labels == ids { return Ok(None); }
+    let mut sorted_l: Vec<&String> = labels.iter().collect(); sorted_l.sort();
+    let mut sorted_i: Vec<&String> = ids.iter().collect(); sorted_i.sort();
+    if sorted_l != sorted_i {
+        if generic_labels(labels) || labels.iter().all(|t| t.parse::<f64>().is_ok()) && !ids.iter().all(|t| t.parse::<f64>().is_ok()) { return Ok(None); }
+        let k = labels.iter().position(|t| !ids.contains(t)).unwrap_or(0);
+        return Err(format!("{path}: the {axis} labels are not the ids of the table (for example '{}'); the matrix must hold the variants of the table, \
+                            in any order if it is labelled with their ids. Remove the labels to read it by position", labels[k]));
+    }
+    if (1..ids.len()).any(|i| ids[..i].contains(&ids[i])) { return Err(format!("{path}: the ids of the table are not unique, so the {axis} labels cannot be matched by name")); }
+    if names.exact {
+        return Err(format!("{path}: the {axis} labels name the variants in another order than the table. --exact reads a matrix by position, as susieR does; \
+                            reorder the matrix to the order of the table, or leave --exact out to have it reordered by name"));
+    }
+    Ok(Some(ids.iter().map(|id| labels.iter().position(|t| t == id).unwrap()).collect()))
+}
+
+/// A text matrix. Separator: tab, else comma, else blanks, decided by the first line; a comma in
+/// a tab- or blank-separated file is a mistake (decimal comma) and is refused, not split.
+/// Layout from the counts: p + 1 non-empty lines mean a header line, p mean none; rows of p + 1
+/// fields mean a row-name column, rows of p fields none; the header has p fields, or p + 1 with
+/// a corner cell when there are row names. Labels are compared with the ids of the table (see
+/// `label_order`); numbers are never mistaken for a header.
+fn read_text_matrix(path: &str, p: usize, names: &LdNames) -> Result<LdStore, String> {
+    let text = read_text(path)?;
+    let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
+    let first = lines.first().ok_or_else(|| format!("{path} is empty"))?;
+    let delim = if first.contains('\t') { '\t' } else if first.contains(',') { ',' } else { ' ' };
+    let header = match lines.len() {
+        n if n == p + 1 => true,
+        n if n == p => false,
+        n => return Err(format!("{path}: {n} non-empty lines; a {p} x {p} matrix has {p} lines, or {} with a header line", p + 1)),
+    };
+    let fields: Vec<Vec<String>> = lines.iter().map(|l| split_fields(l, delim)).collect();
+    let body = &fields[usize::from(header)..];
+    let width = body[0].len();
+    if width != p && width != p + 1 { return Err(format!("{path}: line {} has {width} fields; expected {p} values, or {} with a row name first", usize::from(header) + 1, p + 1)); }
+    let row_names = width == p + 1;
+    for (k, r) in body.iter().enumerate() {
+        if r.len() != width { return Err(format!("{path}: line {} has {} fields, the first row has {width}: all rows need {p} values, optionally with a row name", k + 1 + usize::from(header), r.len())); }
+    }
+    let col_labels: Option<Vec<String>> = if header {
+        let h = &fields[0];
+        if h.len() == p { Some(h.clone()) }
+        else if h.len() == p + 1 && row_names { Some(h[1..].to_vec()) }
+        else { return Err(format!("{path}: the header line has {} fields; expected {p}{}", h.len(), if row_names { format!(" or {} with a corner cell", p + 1) } else { String::new() })); }
+    } else { None };
+    let row_labels: Option<Vec<String>> = if row_names { Some(body.iter().map(|r| r[0].clone()).collect()) } else { None };
+    let mut vals: Vec<f64> = Vec::with_capacity(p * p);
+    for (k, r) in body.iter().enumerate() {
+        for t in &r[usize::from(row_names)..] {
+            match parse_token(t) {
+                Some(x) => vals.push(x),
+                None => {
+                    let hint = if t.contains(',') { " (a comma inside a tab- or blank-separated file; a decimal comma is not read)" } else { "" };
+                    return Err(format!("{path}: line {}: '{t}' is not a number{hint}", k + 1 + usize::from(header)));
+                }
+            }
+        }
+    }
+    let by_row = match &row_labels { Some(l) => label_order(path, "row", l, names)?, None => None };
+    let by_col = match &col_labels { Some(l) => label_order(path, "column", l, names)?, None => None };
+    if by_row.is_some() || by_col.is_some() {
+        // a correlation matrix has the same variants on both axes: labels on one axis order the other too
+        let r = by_row.clone().or_else(|| if col_labels.is_some() && row_labels.is_none() { by_col.clone() } else { None }).unwrap_or_else(|| (0..p).collect());
+        let c = by_col.clone().or_else(|| if row_labels.is_some() && col_labels.is_none() { by_row.clone() } else { None }).unwrap_or_else(|| (0..p).collect());
+        let mut out = Vec::with_capacity(p * p);
+        for i in 0..p { for j in 0..p { out.push(vals[r[i] * p + c[j]]); } }
+        vals = out;
+        eprintln!("Note: the labels of the LD matrix {path} name the variants in another order than the table; the matrix was reordered by name ({} of {p} {}).",
+                  (0..p).filter(|&i| r[i] != i || c[i] != i).count(), "positions moved");
+    }
+    Ok(LdStore::F64(vals))
 }
 
 /// Whether the first 4 kB of a file are what a text matrix is made of. A binary matrix of

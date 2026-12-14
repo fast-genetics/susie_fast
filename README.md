@@ -322,8 +322,8 @@ A sentence to copy if you have used susie_fast:
 
 **With `--exact`:**
 
-> Fine-mapping was performed with SuSiE ([Wang et al., 2020](https://doi.org/10.1111/rssb.12388); [Zou et al., 2022](https://doi.org/10.1371/journal.pgen.1010299)) using susie_fast v2.2.1, a reimplementation of `susieR::susie_rss()` that, run with `--exact` as here, reproduces the results of susieR 0.14.2 exactly.
+> Fine-mapping was performed with SuSiE ([Wang et al., 2020](https://doi.org/10.1111/rssb.12388); [Zou et al., 2022](https://doi.org/10.1371/journal.pgen.1010299)) using susie_fast v2.2.2, a reimplementation of `susieR::susie_rss()` that, run with `--exact` as here, reproduces the results of susieR 0.14.2 exactly.
 
 **Without `--exact` (the default mode):**
 
-> Fine-mapping was performed with SuSiE ([Wang et al., 2020](https://doi.org/10.1111/rssb.12388); [Zou et al., 2022](https://doi.org/10.1371/journal.pgen.1010299)) using susie_fast v2.2.1, a reimplementation of `susieR::susie_rss()` that, in the default mode used here, gives the results of susieR 0.14.2 apart from three documented corrections: summary statistics are matched to panel variants on both alleles, each credible set reports its own coverage, and decimal numbers are read exactly.
+> Fine-mapping was performed with SuSiE ([Wang et al., 2020](https://doi.org/10.1111/rssb.12388); [Zou et al., 2022](https://doi.org/10.1371/journal.pgen.1010299)) using susie_fast v2.2.2, a reimplementation of `susieR::susie_rss()` that, in the default mode used here, gives the results of susieR 0.14.2 apart from three documented corrections: summary statistics are matched to panel variants on both alleles, each credible set reports its own coverage, and decimal numbers are read exactly.
