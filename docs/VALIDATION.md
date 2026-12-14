@@ -13,7 +13,8 @@ with version 2.0.0.
 * **Whole runs.** 2,399 regions from summary statistics to credible sets, by a pipeline in R
   (tabix, `data.table::fread`, plink2, susieR 0.14.2) and by `susie_fast finemap --exact`:
   both fit 2,368, with the same variants in the same order, the same number of iterations,
-  4,294,769 identical PIPs and 4,825 identical credible sets. The other 31 fail in both.
+  4,294,769 identical PIPs and 4,825 credible sets identical in label, size, coverage and member
+  variants (members were compared set by set in version 2.2.2). The other 31 fail in both.
 * **In all.** 2,460 regions were fitted by both programs, the 92 single fits and the 2,368
   whole runs counted separately: none differs.
 * **LD.** The matrix of `susie_fast ld` is byte-identical to the file of plink2 in 97 regions.
@@ -68,10 +69,18 @@ join to the panel, plink2, `susie_rss()` with defaults) and through one
 `susie_fast finemap --exact --all-variants`.
 [`compare_pipeline.R`](../validation/bench/compare_pipeline.R) compares, region by region,
 which variants were used and in which order, the number of iterations, every PIP and every
-credible set with its coverage. PIPs pass through text here and are compared as the numbers
-that were written.
+credible set with its coverage and its member variants (`stock_pipeline.R` writes the members of
+every set to `PREFIX.members.tsv`; `compare_pipeline.R` compares them with the variants that carry
+the set's label in `susie_fast`'s table). PIPs pass through text here and are compared as the numbers
+that were written. Until version 2.2.1 the comparison covered label, size and coverage of each set
+but not its members; the members of all 4,825 sets were compared afterwards (2,368 regions, the
+four lists below, `--exact`): 4,825 of 4,825 identical, none differing, none under another label.
+The default mode, not part of this claim, gave on the same regions 4,634 sets with the same members
+as stock, 136 with the same label and other members, 55 only in stock and 47 only in `susie_fast`
+(45 of 2,274 regions; the three corrections of [The two modes compared](#the-two-modes-compared)
+change the input of the fit).
 
-| Regions | Fitted by both | PIPs compared | Different | Credible sets | Different |
+| Regions | Fitted by both | PIPs compared | Different | Credible sets (members compared) | Different |
 |---|---:|---:|---:|---:|---:|
 | 800 loci of the four GWAS, 500 kb to 1 Mb | 769 | 1,512,041 | 0 | 2,748 | 0 |
 | 1,000 genes, whole blood | 1,000 | 1,570,881 | 0 | 1,325 | 0 |

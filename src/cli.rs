@@ -29,6 +29,10 @@ required
   --sumstats FILE          table with a header line (tab, comma or space separated, .gz allowed),
                            one row per variant, in the order of the LD matrix
   --ld FILE                LD matrix R, p x p: raw float32/float64 (plink2 bin4/bin8), .npy, or text
+                           (p lines, or p+1 with a header; rows of p values, or p+1 with a row name;
+                           labels are compared with the ids of the table: reordered by name with a
+                           Note, other names stop the run; --exact reads by position and stops if the
+                           labels show another order; no ids in the table = read by position)
   --out PREFIX             writes PREFIX.summary.json, PREFIX.variants.tsv, PREFIX.cs.tsv
 
 input columns and data
@@ -278,7 +282,8 @@ fn fit_inner(argv: &[String]) -> Result<i32, String> {
     if let Some(f) = a.get("prior-weights-bin") { opt.prior_weights = Some(io::read_f64s(f)?); }
     let p = match (&z, &bhat) { (Some(z), _) => z.len(), (None, Some(b)) => b.len(), _ => return Err("no summary statistics given (--sumstats)".into()) };
     let ld_path = a.get("ld").ok_or("--ld is required")?;
-    let ld = io::read_ld(ld_path, p, a.get("ld-format").unwrap_or("auto"))?;
+    let ld_names = io::LdNames { ids: ids.as_deref(), exact: a.flag("exact") };
+    let ld = io::read_ld(ld_path, p, a.get("ld-format").unwrap_or("auto"), &ld_names)?;
     if !a.has("out") && !a.has("out-bin") { return Err("--out is required".into()); }
     if let Some(prefix) = a.get("out") { io::prepare_out(prefix)?; }
     let n = a.f64("n")?;

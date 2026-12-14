@@ -4,7 +4,8 @@
 # Environment: COLS, N_SCALE, PLINK2, TABIX as in docs/VALIDATION.md.
 # Writes <out prefix>.regions.tsv (one row per region with the seconds of each step and the time
 # since the start of the session) and <out prefix>.pip.tsv.gz (region, variant, PIP with 17 digits) and
-# <out prefix>.cs.tsv (region, credible set, size, coverage).
+# <out prefix>.cs.tsv (region, credible set, size, coverage) and <out prefix>.members.tsv (region, credible set,
+# variant id: the members of every set).
 t_session <- proc.time()[["elapsed"]]
 suppressPackageStartupMessages({library(data.table); library(dplyr); library(susieR)})
 a <- commandArgs(trailingOnly = TRUE)
@@ -24,7 +25,7 @@ read_bim <- function(chr) {     # the variant table of a chromosome is read once
 }
 allele_key <- function(pos, a, b) paste(pos, pmin(toupper(a), toupper(b)), pmax(toupper(a), toupper(b)), sep = "_")
 el <- function() proc.time()[["elapsed"]]
-pips <- list(); css <- list()
+pips <- list(); css <- list(); mems <- list()
 res <- bind_rows(lapply(seq_len(nrow(regions)), function(i) {
     r <- regions[i, ]; t0 <- el()
     row <- data.frame(region_id = r$region_id, status = "ok", p = NA, n = NA, read_s = NA, plink_s = NA, fit_s = NA, niter = NA, converged = NA, n_cs = NA)
@@ -58,9 +59,11 @@ res <- bind_rows(lapply(seq_len(nrow(regions)), function(i) {
     row$niter <- fit$niter; row$converged <- fit$converged; row$n_cs <- length(fit$sets$cs)
     pips[[i]] <<- data.frame(region_id = r$region_id, id = vars, pip = sprintf("%.17g", fit$pip))
     if (length(fit$sets$cs)) css[[i]] <<- data.frame(region_id = r$region_id, cs = names(fit$sets$cs), size = lengths(fit$sets$cs), coverage = sprintf("%.17g", fit$sets$coverage))
+    if (length(fit$sets$cs)) mems[[i]] <<- data.frame(region_id = r$region_id, cs = rep(names(fit$sets$cs), lengths(fit$sets$cs)), id = vars[unlist(fit$sets$cs)])
     done("ok")
 }))
 fwrite(res, paste0(out, ".regions.tsv"), sep = "\t")
 fwrite(bind_rows(pips), paste0(out, ".pip.tsv.gz"), sep = "\t")
 fwrite(bind_rows(css), paste0(out, ".cs.tsv"), sep = "\t")
+fwrite(bind_rows(mems), paste0(out, ".members.tsv"), sep = "\t")
 cat(sprintf("stock pipeline: %d regions, %d fitted, %.1f s\n", nrow(res), sum(res$status == "ok"), el() - t_session))
