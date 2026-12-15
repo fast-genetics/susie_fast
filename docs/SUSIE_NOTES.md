@@ -19,7 +19,25 @@ None of them changes which variants are in a credible set or the method of the f
 changes one column of the credible-set table. The other two change the input of the fit, and
 with it the result, in the regions where they apply.
 
+## What is reported to susieR's maintainers
+
+Each point below has a line **Upstream:** that says whether it is reported as an issue in
+susieR's repository, by the organisation's rule (`port-tool`, step 7, "Reporting an error to
+the original"): an error is reported when it gives a wrong number or selection without a stop
+or a telling warning on input reachable through documented options, or when a documented
+feature cannot run at all.
+
+Checked on 14 December 2026: the head of susieR's default branch is commit `30aac05`
+(1 December 2026), version 2.0.0, not released; the release on CRAN is 0.14.2 (5 June 2025).
+Nothing here is marked `report`: the one error of susieR itself is fixed on that branch, and
+the other two are not susieR's.
+
 ## 1. The coverage of a credible set can be another set's
+
+**Upstream:** fixed upstream in 2.0.0, not yet released. The default branch has the missing
+line (`claimed_coverage <- claimed_coverage[is_pure]`, `R/susie_get_functions.R` line 436 at
+commit `30aac05`); 0.14.2, the release on CRAN, does not. It would meet the rule otherwise
+(a wrong coverage, without a warning, with the default options), so it is not reported again.
 
 **What susieR does.** In susieR 0.12.35 and 0.14.2, `susie_get_cs()` (file `R/susie_utils.R`)
 computes one coverage per candidate set, drops the sets that fail the purity filter, and ends
@@ -72,6 +90,9 @@ regions. The value changes by up to 0.05. See
 
 ## 2. Matching a row of summary statistics to the panel
 
+**Upstream:** not reported: an error of a pipeline step around the original (the join of the
+summary statistics with the panel), not of susieR's own code.
+
 **What the R pipeline does.** It joins the summary statistics and the panel on position and
 the unordered pair of alleles. Where the panel has two variants at one position with the same
 two alleles the other way round (an insertion and its mirror deletion, common in the 1000
@@ -98,6 +119,9 @@ only fitted with the correction. Of 1,800 eQTL regions a credible set changes in
 [`VALIDATION.md`](VALIDATION.md#the-two-modes-compared).
 
 ## 3. Reading decimal numbers
+
+**Upstream:** not reported: a difference in the last digit of an input that changed no
+credible set on 2,600 public regions; and the readers are R's and data.table's, not susieR's.
 
 **What R does.** `read.table`, `as.numeric` and `data.table::fread` do not always return the
 double nearest to a decimal string. They collect the digits in an integer and divide by a power
