@@ -30,6 +30,32 @@ fn ld_equals_plink2() {
     let _ = std::fs::remove_dir_all(out);
 }
 
+/// A variant whose frequency lies exactly on --maf: plink2 counts the second allele, and its rounding
+/// then drops a variant with one copy of the first allele among 1,000 people at --maf 0.0005, and keeps
+/// one with one copy of the second. Up to 2.2.2 the two were the other way round. Checked with plink2
+/// 2.0.0-b.1.4 on the same fileset.
+#[test]
+fn maf_filter_rounds_as_plink2_at_the_threshold() {
+    let out = tmp("maf");
+    let panel = out.join("p");
+    let mut bed = vec![0x6c, 0x1b, 0x01];
+    // everybody homozygous for the second allele (3) or for the first (0), person 1 heterozygous (2)
+    for hom in [3u8, 0] {
+        let all = hom | hom << 2 | hom << 4 | hom << 6;
+        bed.push(all & !3 | 2);
+        bed.extend(std::iter::repeat(all).take(249));
+    }
+    std::fs::write(panel.with_extension("bed"), bed).unwrap();
+    std::fs::write(panel.with_extension("bim"), "1\tone_a1\t0\t100\tA\tG\n1\tone_a2\t0\t200\tA\tG\n").unwrap();
+    std::fs::write(panel.with_extension("fam"), (1..=1000).map(|i| format!("p{i} p{i} 0 0 0 -9\n")).collect::<String>()).unwrap();
+    for (maf, want) in [("0.0005", "one_a2\n"), ("0.0004", "one_a1\none_a2\n")] {
+        let st = bin().args(["ld", "--bfile"]).arg(&panel).args(["--region", "1:0-1000", "--maf", maf, "--out"]).arg(out.join("d")).output().unwrap();
+        assert!(st.status.success(), "{}", String::from_utf8_lossy(&st.stderr));
+        assert_eq!(std::fs::read_to_string(out.join("d.ld.vars")).unwrap(), want, "--maf {maf}");
+    }
+    let _ = std::fs::remove_dir_all(out);
+}
+
 #[test]
 fn window_reader_returns_the_window() {
     let table = data().join("sumstats.tsv.gz");

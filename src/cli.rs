@@ -454,7 +454,7 @@ fn ld_inner(argv: &[String]) -> Result<i32, String> {
     let t_index = t0.elapsed().as_secs_f64();
     let t1 = Instant::now();
     let geno = panel.read_rows(&rows)?;
-    let keep: Vec<usize> = (0..rows.len()).filter(|&i| geno.passes_maf(i, maf)).collect();
+    let keep: Vec<usize> = (0..rows.len()).filter(|&i| geno.passes_maf_v2(i, maf)).collect();
     if keep.is_empty() { return Err(format!("none of the {} variants passes --maf {maf}", rows.len())); }
     let ld = crate::panel::ld_matrix(&geno, &keep);
     let t_matrix = t1.elapsed().as_secs_f64();
