@@ -395,7 +395,7 @@ fn own_ld(r: &Region, prep: &Prep, panel: &Panel, cfg: &Cfg) -> Result<Step<(Vec
     let pv = &panel.chrs[strip_chr(r.chr)];
     let rows: Vec<u64> = prep.shared.iter().map(|x| pv[x.0].idx).collect();
     let geno = panel.read_rows(&rows)?;
-    let keep: Vec<usize> = (0..prep.shared.len()).filter(|&i| geno.passes_maf(i, cfg.maf)).collect();
+    let keep: Vec<usize> = (0..prep.shared.len()).filter(|&i| geno.passes_maf_v2(i, cfg.maf)).collect();
     if keep.len() < cfg.min_variants {
         return Ok(Step::Done(early(r, Some(prep.ss.len()), Some(prep.n_panel), "too_few_after_maf", "", &[prep.t_ss, t1.elapsed().as_secs_f64(), 0.0])));
     }
@@ -513,7 +513,7 @@ fn run_cluster(members: &[usize], regions: &[Region], panel: &Panel, cfg: &Cfg) 
     let pv = &panel.chrs[chr];
     let rows: Vec<u64> = union.iter().map(|&i| pv[i].idx).collect();
     let geno = match panel.read_rows(&rows) { Ok(g) => g, Err(e) => { for (i, _) in &go { out.push((*i, Err(e.clone()))); } return out; } };
-    let keep_u: Vec<usize> = (0..union.len()).filter(|&i| geno.passes_maf(i, cfg.maf)).collect();
+    let keep_u: Vec<usize> = (0..union.len()).filter(|&i| geno.passes_maf_v2(i, cfg.maf)).collect();
     let k = keep_u.len();
     let ld_u = crate::panel::ld_matrix(&geno, &keep_u);
     drop(geno);
