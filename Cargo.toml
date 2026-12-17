@@ -1,6 +1,6 @@
 [package]
 name = "susie_fast"
-version = "2.2.3"
+version = "2.2.4"
 edition = "2021"
 description = "SuSiE fine-mapping from summary statistics, giving the numbers susieR gives, much faster"
 license = "GPL-3.0-or-later"

@@ -12,7 +12,7 @@ Every number on this page was measured on one machine, on public data, and is wr
 * **Data.** 1000 Genomes 30x (3,202 people; 633 Europeans as the LD panel unless stated), four GWAS from the GWAS Catalog (LDL cholesterol GCST90239658, triglycerides GCST90239664, total cholesterol GCST90239676, coronary artery disease GCST90132314), GTEx v8 eQTL summary statistics of three tissues from the eQTL Catalogue (whole blood, liver, adipose), and synthetic regions made by `validation/bench/make_synthetic.R`.
 * **Limits.** A single fit could use 12 GB and two hours. Whole runs had the whole machine. The runs of the original of more than an hour (3.6 h for 800 GWAS loci, 5.0 h for all four whole runs together) were measured in full, before the port-tool skill asked for such runs to be estimated from smaller cases: they are measurements, not estimates.
 * **Two comparisons.** *Model fit*: `susie_rss()` against `susie_fast fit` on the same LD matrix. This is the comparison with susieR itself. *Whole pipeline*: from summary statistics to credible sets. susieR does not read summary statistics or compute LD, so there is no original for that part; the comparison is a common way to do it (the four tools above in one R script, [`stock_pipeline.R`](../validation/bench/stock_pipeline.R)) against one `susie_fast finemap` command.
-* **Model fit in brief.** 92 regions: susieR 9,258 CPU s, susie_fast 378 CPU s, 24 times less (10 to 206 times per region; in wall time 9,277 s and 380 s). All 92 identical in exact mode.
+* **Model fit in brief.** 92 regions: susieR 9,258 CPU s, susie_fast 378 CPU s, 24 times less (10 to 206 times per region; in wall time 9,277 s and 380 s). All 92 passed the original single-fit checks described below.
 * **Whole pipeline in brief.** 800 GWAS loci, 1,000 blood genes, 300 adipose genes and 299 liver genes: the typical pipeline needs 18,000 CPU s (5.0 h), susie_fast 1,212 CPU s (20 min), 15 times less (in wall time 18,688 s and 1,337 s, 14 times). Peak memory on the 800 GWAS loci: 15 GB against 3.3 GB. Of the 2,399 regions both fit 2,368 (31 GWAS loci fail in both for a duplicated variant), and in exact mode all 4,294,769 PIPs and 4,825 credible sets are identical.
 
   | Step, summed over the 2,399 regions (wall time; the steps are timed inside the process) | Typical pipeline | susie_fast |
@@ -24,6 +24,12 @@ Every number on this page was measured on one machine, on public data, and is wr
 
 * **A run the original did not finish.** With 300 liver genes the original was killed when the machine ran out of memory (15 GB); one gene in the MHC has 17,868 variants. The table of whole runs therefore has the original at 299 liver genes and susie_fast at both 299 and 300.
 * **All genes of three tissues.** susie_fast alone, 11,842 genes with a published credible set, 2 Mb windows, four threads: 2 h 4 min of wall time and 10.3 GB at the peak, in each mode.
+
+In these historical single-fit tables, “identical” means the validator found zero PIP
+difference after reading the numbers in R, matching set members and coverage equal at
+15 significant digits. Missing exact output could fall back to the default. The
+[revised checks](VALIDATION.md#design) require exact output and compare all bits of coverage.
+The table and timings retain the original results.
 
 Times are CPU seconds (user plus system) of the whole process (start, reading the LD matrix, fit, writing), the least of the repeats, one thread. Ratios are in CPU time; wall-clock seconds are beside them. "From R" is susie_fast called from an R session, the session included.
 
@@ -201,7 +207,7 @@ PIP difference: stock on OpenBLAS against stock on the reference BLAS (which sus
 
 * Regions fitted by both programs: 92. CPU time: stock susieR 9,258 s in total, susie_fast 378 s (one thread), 24.5 times less. Wall time: 9,277 s and 380 s.
 * Ratio per region, CPU time: smallest 10, median 24.9, largest 206.
-* Exact mode against stock susieR: 92 of 92 regions identical (PIPs to the last bit, credible sets, coverage).
+* Exact mode against stock susieR: 92 of 92 regions passed the original checks for PIPs, credible sets and coverage.
 * Regions stock susieR did not finish (memory limit of 12 GB): 5 (hard_mhc_ldl_1mb, hard_mhc_blood_hla_dqa1_2mb, hard_mhc_ldl_2mb, mhc_blood_HLA-DRB1, mhc_blood_HLA-DQA1).
 * Regions where the default mode differs from the exact mode: PIPs in 11 (largest difference 1e-09), coverage of 21 credible sets in 8 regions.
 

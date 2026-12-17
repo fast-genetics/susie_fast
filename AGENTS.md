@@ -197,13 +197,16 @@ fit$pip; fit$sets$cs; fit$converged
 * Takes the arguments of `susieR::susie_rss()` (`z` or `bhat` and `shat`, `R`, `n`, `var_y`,
   `prior_weights`, and the model options listed below under their R names, for example
   `estimate_prior_method = "EM"`, `refine = TRUE`). An argument susie_fast does not have stops
-  the call.
+  the call. Supply one standard error per effect, or a single `shat` shared by all effects.
+  The options `scaled_prior_variance` and `prior_variance` each take a scalar. The deprecated
+  `z_ld_weight` argument is unsupported.
 * Returns a list of class `susie` with `alpha`, `mu`, `mu2`, `lbf_variable`, `V`, `KL`,
   `lbf`, `elbo`, `sigma2`, `pi`, `pip`, `niter`, `converged`, `null_index`, `XtXr`,
   `X_column_scale_factors` and `sets` (`cs`, `purity`, `cs_index`, `coverage`). With
   `exact = TRUE` this is bit for bit what `susie_rss()` returns; by default
   `sets$coverage` is each set's own (see "The two modes"), everything else is the same.
-  Where susieR stops with an error, the call stops with susieR's message.
+  `XtXr` is a one-column matrix, including the extra row for a nonzero null weight.
+  Where susieR stops with an error on supported inputs, the call stops with susieR's message.
 * The binary is taken from the argument `susie_fast`, else the environment variable
   `SUSIE_FAST_BIN`, else the PATH. `susier_version = "0.12.35"` selects the older release.
 * The matrix is written to `tmpdir` as doubles (8 bytes x p^2: 3.2 GB for 20,000 variants) and
@@ -279,6 +282,8 @@ release is reproduced (with `--exact`, bit for bit).
 ```bash
 ./build.sh                                   # cargo build --release, copies bin/susie_fast, runs selftest
 cargo test --release -- --test-threads=1     # about two minutes
+Rscript tests/wrapper.R target/release/susie_fast   # base R, both versions and modes
+Rscript tests/validators.R                   # data.table, Perl and gzip
 ```
 
 * `tests/golden.rs` runs the bundled cases (`tests/golden/`, 16 inputs under many settings and

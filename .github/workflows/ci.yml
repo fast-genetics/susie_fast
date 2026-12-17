@@ -49,3 +49,9 @@ jobs:
         run: target/release/$TOOL selftest
       - name: Bundled cases against the stored results of susieR and plink2
         run: cargo test --release --locked -- --nocapture
+      - name: R interface and benchmark regression tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends -y r-base-core r-cran-data.table
+          Rscript tests/wrapper.R target/release/$TOOL
+          Rscript tests/validators.R

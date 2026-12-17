@@ -4,6 +4,9 @@
 # Times are CPU seconds (user plus system); wall-clock seconds stand beside them. Of repeated runs the least counts.
 res <- commandArgs(trailingOnly = TRUE)[1]
 info <- read.delim(file.path(res, "info.tsv"), check.names = FALSE)
+# Rows from older validators used 15-digit coverage or had no exact output.
+for (k in c("binary64_checked", "exact_coverage_identical", "cs_identical", "pip_identical_text", "max_abs_pip_diff"))
+    if (!k %in% names(info)) info[[k]] <- NA
 info <- info[!duplicated(info$label, fromLast = TRUE), ]
 blas <- info[grepl("^openblas_", info$label), ]      # stock susieR on OpenBLAS: extra runs of regions listed elsewhere
 info <- info[!grepl("^openblas_", info$label), ]
@@ -16,7 +19,9 @@ gb <- function(kb) ifelse(is.na(kb), "-", sprintf("%.2f", kb / 1e6))
 md <- function(d) { cat("|", paste(names(d), collapse = " | "), "|\n|", paste(rep("---", ncol(d)), collapse = " | "), "|\n"); for (i in seq_len(nrow(d))) cat("|", paste(unlist(d[i, ]), collapse = " | "), "|\n"); cat("\n") }
 yes <- function(x) !is.na(x) & as.logical(x)
 same <- function(i) ifelse(!is.na(i$stock_error) & nzchar(i$stock_error), "stock failed",
-                    ifelse(!is.na(i$max_abs_pip_diff) & i$max_abs_pip_diff == 0 & yes(i$cs_identical) & (is.na(i$exact_coverage_identical) | yes(i$exact_coverage_identical)), "identical", "DIFFERENT"))
+                    ifelse(!yes(i$binary64_checked) | is.na(i$exact_coverage_identical), "unchecked",
+                    ifelse(!is.na(i$max_abs_pip_diff) & i$max_abs_pip_diff == 0 & yes(i$pip_identical_text) &
+                           yes(i$cs_identical) & yes(i$exact_coverage_identical), "identical", "DIFFERENT")))
 tab <- function(i) {
     stock <- get(i$label, "stock_fit"); fast <- get(i$label, "fast_fit_t1")
     data.frame(region = i$label, variants = f(i$p, 6), L_or_args = ifelse(is.na(i$args) | i$args == "", "", i$args), iterations = i$fast_niter, sets = i$fast_n_cs,
