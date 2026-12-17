@@ -2,14 +2,14 @@
 
 susie_fast claims to give the numbers of `susieR::susie_rss()` and the LD matrix of
 `plink2 --r-unphased`. This document says how that claim was tested, on what, with which
-result, and how to repeat it. All of it is on public data and was run on one 4-core machine
-with version 2.0.0.
+result, and how to repeat it. The original public campaign used one 4-core machine with version 2.0.0.
+The [held-out review](#held-out-review) tested 2.2.3 and the 2.2.4 candidate.
 
 ## Result in brief
 
 * **Single fits.** 92 regions, each fitted by stock susieR 0.14.2 and by `susie_fast fit --exact`
-  on the same LD matrix: every PIP identical to the last bit, the same credible sets with the
-  same coverage, in all 92.
+  on the same LD matrix. All 92 passed the original checks for PIPs, credible sets and coverage.
+  The coverage check used 15 significant digits (see [Design](#design)).
 * **Whole runs.** 2,399 regions from summary statistics to credible sets, by a pipeline in R
   (tabix, `data.table::fread`, plink2, susieR 0.14.2) and by `susie_fast finemap --exact`:
   both fit 2,368, with the same variants in the same order, the same number of iterations,
@@ -28,6 +28,66 @@ with version 2.0.0.
   susieR.
 
 Times and memory of all of these runs are in [`BENCHMARKS.md`](BENCHMARKS.md).
+
+## Held-out review
+
+On 17 December 2026, camwolford directed a fresh GPT-6 session in Codex to
+review **v2.2.3**, commit `05ec797`. Claude Opus 5.5 in Claude Code wrote the
+original port (initial commit `f58957d`). The reviewer locked the
+[manifest](https://github.com/fast-genetics/skills/issues/111#issuecomment-7812603871)
+before seeing the implementation, tests or earlier reviews. Separate agents
+implemented the fixes after the [first verdict](https://github.com/fast-genetics/skills/issues/111#issuecomment-7812710298)
+and [findings](https://github.com/fast-genetics/skills/issues/111#issuecomment-7812729093).
+
+The [spent set and replay instructions](../validation/heldout/2026-12-17/)
+include the scripts, hashes and per-call results. There were 281 R calls per
+susieR version, 12 LD matrices, 14 fits, 10 batch runs and two damaged files.
+The set covers a public chromosome 19 region, simulated families with missing
+genotypes, reordered and flipped variants, empty windows, large statistics,
+invalid inputs and seeded combinations of model settings. No call duplicated
+the bundled key. The 16 golden regions have 7, 20, 40 or 150 variants, all
+different from the held-out dimensions. The panel was newly simulated.
+
+| Full matches against the original, including dimensions, errors and exits | Exact | Default |
+|---|---:|---:|
+| [First run on 2.2.3](../validation/heldout/2026-12-17/first.tsv) | 39/600 | 52/600 |
+| [Replay on the local 2.2.4 candidate](../validation/heldout/2026-12-17/candidate.tsv) | 583/600 | 571/600 |
+
+* **R results.** In exact mode all 542 successful fits matched every numerical
+  bit on both runs. The old wrapper returned `XtXr` as a vector, breaking
+  matrix indexing. The fix restored its one-column shape and susieR's
+  diagnostic for both LD dimension mismatches. The other 14 matching errors
+  stayed unchanged. The two modes differed only in 25 default coverage
+  corrections, each checked by summing the member probabilities independently.
+* **Four unsupported calls.** Each version was asked for a vector prior and
+  the deprecated `z_ld_weight`. These stay in both denominators. The wrapper
+  now gives a direct scalar-only diagnostic for vector priors.
+* **Thirteen invocation errors.** The reviewer passed `--exact` to `ld`,
+  which has just one mode. All 12 calls exited 2, leaving the chained fit
+  without its matrix. The original driver was replayed unchanged. In a separate
+  check on both builds, plain `ld` matched PLINK byte for byte for all matrices
+  and ordered ID files, and the chained exact fit matched susieR.
+* **Additional error found by reading the wrapper.** With three effect estimates
+  and two or four standard errors, 2.2.3 silently repeated or truncated
+  `shat` and returned PIPs. Both originals stop. The patch checks lengths
+  before writing inputs. The [new test](../tests/wrapper.R) failed on 2.2.3
+  and passed with both pinned originals and both modes of 2.2.4, including a
+  shared standard error and a matching vector.
+* **Validation evidence.** The old single-fit check missed a one-bit coverage
+  change and could use default results when exact files were absent. The
+  mode comparison missed replacement of a non-leading member. The
+  [regression checks](../tests/validators.R) now distinguish those mutations
+  and require the missing evidence. The historical tables below retain their
+  original measurements and describe their precision.
+
+The comparison detected a one-byte mutation of the third alpha value. Comparing
+both runs directly found only the R shape and diagnostic changes above. All
+507 CLI output files agreed after excluding progress, timing, version and
+temporary path differences. The release build, self-test, 17 Rust tests
+(including 1,408 golden fits), both R regression scripts and release checks
+for the three other compilation targets passed. No Rust computation path
+changed. Public verification used the held-out inputs. The full historical
+benchmark campaign was not repeated.
 
 ## Design
 
@@ -49,7 +109,13 @@ identical to this R on the same machine.
 the summary statistics are matched to the panel in R, plink2 writes the LD matrix,
 `susie_fast ld` writes it again, and the two files are compared byte by byte. Stock
 `susie_rss()` and `susie_fast fit --exact` are then run on that matrix with the same
-arguments. Compared: every PIP by its bits, the credible sets and their coverage. The same fit
+arguments. Compared: the PIPs as read by R (maximum absolute difference zero), the members
+of each credible set and its coverage rounded to 15 significant digits. That rounding could hide
+a one-bit difference. The old script could also substitute default output if exact output was
+missing. The historical count records what passed those checks. Since 2.2.4, the validator
+requires the exact files and compares the binary64 values of PIPs and coverage, parsed with
+`strtod` through Perl in the reference container. Run `Rscript tests/validators.R` from the
+repository root for checks with altered and missing output. The same fit
 is also called from R with `susie_fast_rss()`. The 92 regions were chosen to be hard:
 
 * one GWAS locus and one eQTL gene in windows growing from 50 kb to 4 Mb (168 to 12,097 variants),
@@ -244,12 +310,16 @@ on the same regions: `--exact`, the default, and `--exact`'s settings with one c
 switched on at a time. The regions are public: 800 loci of four GWAS (LDL cholesterol, total
 cholesterol, triglycerides, coronary artery disease; 200 each, 500 kb to 1 Mb around a lead
 variant) and 1,800 gene-tissue pairs of GTEx v8, with the 1000 Genomes 30x panel.
-[`validation/bench/compare_modes.R`](../validation/bench/compare_modes.R) makes the counts.
+[`validation/bench/compare_modes.R`](../validation/bench/compare_modes.R) made the counts.
+The historical script compared variant counts and used each set's size and leading variant
+as a proxy for membership. It could miss changes among other members. The table retains
+those results. Since 2.2.4 the script compares the ordered panel IDs and every member of
+each set. The separate comparison with the stock pipeline above uses its own member files.
 
 In `--exact` the R pipeline's result is reproduced: 769 GWAS loci fitted and 31 not
 (`duplicate_variant`), 2,748 credible sets; 1,800 eQTL regions fitted, 2,343 credible sets.
 
-| Correction alone | Data | Regions whose PIPs change | Largest PIP change | above 1e-6 | above 0.01 | Regions with a different credible set | Sets with another coverage |
+| Correction alone | Data | Regions whose PIPs change | Largest PIP change | above 1e-6 | above 0.01 | Regions with a detected set change | Sets with another coverage |
 |---|---|---:|---:|---:|---:|---:|---:|
 | `--own-coverage true` | GWAS | 0 | 0 | 0 | 0 | 0 | 129 in 41 loci (up to 0.05) |
 | | eQTL | 0 | 0 | 0 | 0 | 0 | 38 in 22 regions (up to 0.05) |
@@ -260,8 +330,8 @@ In `--exact` the R pipeline's result is reproduced: 769 GWAS loci fitted and 31 
 | all three (the default) | GWAS | 359 of 769 | 1 | 188 | 37 | 38, and 31 more loci fitted | 904 |
 | | eQTL | 271 of 1,800 | 1 | 95 | 7 | 7 | 377 |
 
-**The discrete differences and which answer is right.** Every region with a different
-credible set (38 and 7) is a region where the correction matched a row to another panel
+**The discrete differences and which answer is right.** Every region with a detected
+set change (38 and 7) is a region where the correction matched a row to another panel
 variant. In the GWAS loci 390 rows moved to the mirror variant at their position. An example
 from the LDL cholesterol GWAS (GCST90239658), locus chr10:92829885-93329885: the row
 `10:92918416 REF=CT ALT=C` (z = 6.3) is a deletion. The panel has `chr10:92918416:C:CT` and

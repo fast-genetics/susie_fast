@@ -97,7 +97,7 @@ analysis.
 ### From R
 
 susieR users can stay in R. [`r/susie_fast.R`](r/susie_fast.R) is one file of base R with
-`susie_fast_rss()`, which takes the arguments of `susie_rss()`, runs the binary and returns
+`susie_fast_rss()`, which takes the [supported arguments](AGENTS.md#from-r-susie_fast_rss) of `susie_rss()`, runs the binary and returns
 an object with the fields of a susieR fit (with `exact = TRUE`, every bit as susieR computes
 it):
 
@@ -120,8 +120,9 @@ computes the LD matrices.
 | LD matrices against `plink2 --r-unphased` | 97 regions | **0** |
 | Small synthetic regions under 44 settings of `susie_rss()`, susieR 0.12.35 and 0.14.2 (the bundled tests) | 1,408 fits | **0** |
 
-The comparison is of the exact mode (`--exact`). "Same" means bit-identical to R with its
-reference BLAS on the same machine. Details in [`docs/VALIDATION.md`](docs/VALIDATION.md).
+These historical comparisons used exact mode and R with reference BLAS. The single-fit
+check compared coverage to 15 significant digits and parsed PIPs from text.
+See [validation methods and limits](docs/VALIDATION.md).
 
 Everything is public data (1000 Genomes 30x, GTEx v8 from the eQTL Catalogue, four GWAS from
 the GWAS Catalog) and can be repeated by anyone with the scripts in
@@ -178,10 +179,14 @@ reproduces the older release. Everything is in [AGENTS.md](AGENTS.md) and
 <details>
 <summary><b>How it was validated</b></summary>
 
+In the [held-out review](docs/VALIDATION.md#held-out-review) of v2.2.3, 39 of 600 exact
+calls matched in full and all 542 successful R fits matched numerically, with a different
+shape for one returned matrix.
+
 All on public data, on one machine. 92 single regions and 2,368 regions in whole runs (GWAS
 loci and eQTL genes of three tissues) were each fitted by stock susieR 0.14.2 and by
-`susie_fast --exact`. Every PIP was bit-identical, every credible set the same, and every LD
-matrix byte-identical to plink2's. The options of `susie_rss()` and the older release 0.12.35
+`susie_fast --exact`. The recorded comparisons found no differences in PIPs
+or credible sets at the precision tested. All 97 LD matrices matched plink2 byte for byte. The options of `susie_rss()` and the older release 0.12.35
 are covered by 1,408 stored fits of small synthetic regions in the test suite. The default
 mode was then compared with the exact mode on 2,600 regions, correction by correction. Full
 report: [docs/VALIDATION.md](docs/VALIDATION.md).
@@ -322,8 +327,8 @@ A sentence to copy if you have used susie_fast:
 
 **With `--exact`:**
 
-> Fine-mapping was performed with SuSiE ([Wang et al., 2020](https://doi.org/10.1111/rssb.12388); [Zou et al., 2022](https://doi.org/10.1371/journal.pgen.1010299)) using susie_fast v2.2.3, a reimplementation of `susieR::susie_rss()` that, run with `--exact` as here, reproduces the results of susieR 0.14.2 exactly.
+> Fine-mapping was performed with SuSiE ([Wang et al., 2020](https://doi.org/10.1111/rssb.12388); [Zou et al., 2022](https://doi.org/10.1371/journal.pgen.1010299)) using susie_fast v2.2.4, a reimplementation of `susieR::susie_rss()` that, run with `--exact` as here, reproduces the results of susieR 0.14.2 exactly.
 
 **Without `--exact` (the default mode):**
 
-> Fine-mapping was performed with SuSiE ([Wang et al., 2020](https://doi.org/10.1111/rssb.12388); [Zou et al., 2022](https://doi.org/10.1371/journal.pgen.1010299)) using susie_fast v2.2.3, a reimplementation of `susieR::susie_rss()` that, in the default mode used here, gives the results of susieR 0.14.2 apart from three documented corrections: summary statistics are matched to panel variants on both alleles, each credible set reports its own coverage, and decimal numbers are read exactly.
+> Fine-mapping was performed with SuSiE ([Wang et al., 2020](https://doi.org/10.1111/rssb.12388); [Zou et al., 2022](https://doi.org/10.1371/journal.pgen.1010299)) using susie_fast v2.2.4, a reimplementation of `susieR::susie_rss()` that, in the default mode used here, gives the results of susieR 0.14.2 apart from three documented corrections: summary statistics are matched to panel variants on both alleles, each credible set reports its own coverage, and decimal numbers are read exactly.

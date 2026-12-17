@@ -35,8 +35,31 @@ susie_fast_rss <- function(z = NULL, R, n = NULL, bhat = NULL, shat = NULL, var_
                refine = "--refine")
     unknown <- setdiff(names(args), names(flags))
     if (length(unknown)) stop("susie_fast_rss: argument(s) not available in susie_fast: ", paste(unknown, collapse = ", "))
-    if (!is.matrix(R) || nrow(R) != ncol(R)) stop("R must be a square matrix")
-    p <- nrow(R)
+    for (k in intersect(names(args), c("scaled_prior_variance", "prior_variance"))) {
+        if (length(args[[k]]) != 1L) stop("susie_fast_rss: ", k, " must be a scalar")
+    }
+
+    # Check dimensions before the matrix loses its shape in the raw file.
+    if (!is.matrix(R)) stop("R must be a square matrix")
+    if (is.null(z) && is.null(bhat)) stop('argument "bhat" is missing, with no default')
+    p <- if (is.null(z)) length(bhat) else length(z)
+    if (nrow(R) != p)
+        stop(sprintf("The dimension of R (%d x %d) does not agree with expected (%d x %d)", nrow(R), ncol(R), p, p))
+    if (!is.null(n) && n <= 1) stop("n must be greater than 1")
+    if (is.null(z) == (is.null(bhat) || is.null(shat)))
+        stop("Please provide either z or (bhat, shat), but not both")
+    if (is.null(z)) {
+        # Only the scalar shorthand is expanded by susieR.
+        if (length(shat) == 1L) shat <- rep(shat, p)
+        if (length(shat) != p) stop("The lengths of bhat and shat do not agree")
+    }
+    if (p == 0L) {
+        if (identical(susier_version, "0.12.35")) stop("subscript out of bounds")
+        stop("Input vector z should have at least one element")
+    }
+    if (ncol(R) != p)
+        stop(sprintf("The dimension of XtX (%d by %d) does not agree with expected (%d by %d)", p, ncol(R), p, p))
+
     dir <- tempfile("susie_fast_", tmpdir = tmpdir); dir.create(dir, recursive = TRUE)
     if (!keep_files) on.exit(unlink(dir, recursive = TRUE), add = TRUE)
     wb <- function(x, name) { f <- file.path(dir, name); writeBin(as.double(x), f); f }
@@ -52,7 +75,7 @@ susie_fast_rss <- function(z = NULL, R, n = NULL, bhat = NULL, shat = NULL, var_
     if (!is.null(n)) cmd <- c(cmd, "--n", fmt(n))
     if (!is.null(var_y)) cmd <- c(cmd, "--var-y", fmt(var_y))
     if (!is.null(z)) cmd <- c(cmd, "--z-bin", wb(z, "z.f64"))
-    if (!is.null(bhat)) cmd <- c(cmd, "--bhat-bin", wb(bhat, "bhat.f64"), "--shat-bin", wb(rep_len(shat, length(bhat)), "shat.f64"))
+    else cmd <- c(cmd, "--bhat-bin", wb(bhat, "bhat.f64"), "--shat-bin", wb(shat, "shat.f64"))
     if (!is.null(prior_weights)) cmd <- c(cmd, "--prior-weights-bin", wb(prior_weights, "pw.f64"))
     log <- file.path(dir, "log.txt")
     status <- suppressWarnings(system2(susie_fast, cmd, stdout = log, stderr = log))
@@ -74,7 +97,7 @@ susie_fast_rss <- function(z = NULL, R, n = NULL, bhat = NULL, shat = NULL, var_
     nm <- names(z); if (is.null(nm)) nm <- names(bhat)
     pip <- rd("pip"); names(pip) <- nm
     fit <- list(alpha = mat("alpha"), mu = mat("mu"), mu2 = mat("mu2"), lbf_variable = mat("lbf_variable"), V = rd("V"), KL = rd("KL"), lbf = rd("lbf"),
-                elbo = rd("elbo"), sigma2 = meta[3], pi = rd("pi"), XtXr = rd("XtXr"), X_column_scale_factors = rd("csd"),
+                elbo = rd("elbo"), sigma2 = meta[3], pi = rd("pi"), XtXr = matrix(rd("XtXr"), ncol = 1L), X_column_scale_factors = rd("csd"),
                 converged = meta[4] == 1, niter = meta[5], null_index = meta[6], pip = pip, sets = sets, seconds_fit = meta[8])
     class(fit) <- "susie"
     fit
